@@ -963,7 +963,7 @@ const TODAS_LAS_REFERENCIAS: GrupoReferencia[] = ['regiones', 'marcas', 'sucursa
             </button>
           </div>
 
-          @if (puedeAsignarPersonas) {
+          @if (puedeAsignarLider) {
           <div>
             <label for="sucursales-f8" class="text-xs font-bold text-slate-700 uppercase mb-1 flex items-center gap-1">
               <i-lucide aria-hidden="true" name="crown" class="w-3.5 h-3.5 text-teal-600"></i-lucide>
@@ -983,8 +983,9 @@ const TODAS_LAS_REFERENCIAS: GrupoReferencia[] = ['regiones', 'marcas', 'sucursa
               </p>
             }
           </div>
+          }
 
-
+          @if (puedeAsignarPersonas) {
           <!-- ─── Aprobación Gerencial ─── -->
           <div class="rounded-2xl border-2 transition-all"
                [ngClass]="nuevaSucursal.requiereAprobacion ? 'border-easydry-green bg-easydry-green/5' : 'border-slate-200 bg-slate-50'">
@@ -1533,7 +1534,9 @@ export class SucursalesComponent implements OnInit, OnDestroy {
   get puedeCambiarEstadoCliente(): boolean { return this.auth.puede('agencias.clientes.estado'); }
   get puedeGestionarClientes(): boolean { return this.puedeCrearCliente || this.puedeEditarCliente || this.auth.puede('agencias.clientes.estado'); }
   get puedeAsignarPersonas(): boolean { return this.auth.puede('agencias.aprobadores.asignar'); }
-  get puedeVerUsuarios(): boolean { return this.auth.puedeAlguno('agencias.personal.ver', 'agencias.aprobadores.asignar'); }
+  /** El líder se puede dar solo (p. ej. al coordinador regional) sin dar el aprobador. */
+  get puedeAsignarLider(): boolean { return this.auth.puede('agencias.lideres.asignar') || this.puedeAsignarPersonas; }
+  get puedeVerUsuarios(): boolean { return this.auth.puedeAlguno('agencias.personal.ver', 'agencias.aprobadores.asignar', 'agencias.lideres.asignar'); }
   /** Al crear una agencia se define el número de bahías; al editar, aumentarlo crea bahías nuevas (lo permite editar la agencia). */
   get puedeCrearBahias(): boolean { return !this.editandoSucursal || this.auth.puede('agencias.agencias.editar'); }
   guardando = false;
@@ -2292,7 +2295,9 @@ export class SucursalesComponent implements OnInit, OnDestroy {
         this.nuevaSucursal.gerenteNombre = undefined;
         this.nuevaSucursal.responsable = 'Sin Asignar';
       }
+    }
 
+    if (this.puedeAsignarLider) {
       if (this.nuevaSucursal.liderOperadorId) {
         const lid = this.lideresOperadoresUsuarios.find(u => String(u.id) === String(this.nuevaSucursal.liderOperadorId));
         this.nuevaSucursal.liderOperador = lid ? (lid.nombre + ' ' + (lid.apellido ?? '')).trim() : (this.nuevaSucursal.liderOperador || 'Sin Asignar');
@@ -2324,7 +2329,8 @@ export class SucursalesComponent implements OnInit, OnDestroy {
         region: this.puedeTransferirRegion,
         cliente: this.puedeTransferirCliente,
         bahias: this.puedeCrearBahias,
-        personas: this.puedeAsignarPersonas
+        personas: this.puedeAsignarPersonas,
+        lider: this.puedeAsignarLider
       }).subscribe({
         next: (actualizada) => {
           this.guardando = false;

@@ -247,13 +247,13 @@ export class SucursalService {
 
   /**
    * Guarda los cambios de una agencia. Cada bloque solo se envía si quien llama tiene el permiso que el servidor exige:
-   * región ('regiones.transferir'), cliente ('agencias.transferir'), estado ('agencias.estado'), bahías ('agencias.editar') y personas ('usuarios.gestionar').
+   * región ('regiones.transferir'), cliente ('agencias.transferir'), estado ('agencias.estado'), bahías ('agencias.editar') y personas ('usuarios.gestionar') y líder ('agencias.lideres.asignar').
    * Si el servidor rechaza, el error se propaga para que la pantalla lo muestre.
    */
   actualizarSucursal(
     suc: Sucursal,
     auditoria?: { motivo?: string; realizadoPor?: string },
-    incluir: { region?: boolean; cliente?: boolean; estado?: boolean; bahias?: boolean; personas?: boolean } = {}
+    incluir: { region?: boolean; cliente?: boolean; estado?: boolean; bahias?: boolean; personas?: boolean; lider?: boolean } = {}
   ): Observable<Sucursal> {
     const regionIdStr = (suc.regionId && suc.regionId !== 0 && suc.regionId !== '0') ? String(suc.regionId) : undefined;
     const rawClienteId = suc.clienteId || suc.marcaId;
@@ -284,10 +284,8 @@ export class SucursalService {
       payload.maxLavadoresPorBahia = Number(suc.maxLavadoresPorBahia) || 1;
       payload.permiteVariasOtPorBahia = suc.permiteVariasOtPorBahia !== false;
     }
-    if (incluir.personas) {
-      payload.gerenteId = gerenteIdStr;
-      payload.liderOperadorId = suc.liderOperadorId ? String(suc.liderOperadorId) : '';
-    }
+    if (incluir.personas) payload.gerenteId = gerenteIdStr;
+    if (incluir.personas || incluir.lider) payload.liderOperadorId = suc.liderOperadorId ? String(suc.liderOperadorId) : '';
 
     return this.http.post<any>(apiUrl('/agencias/update'), payload).pipe(
       map(res => {
