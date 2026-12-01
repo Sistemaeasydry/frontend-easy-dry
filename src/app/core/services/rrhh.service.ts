@@ -99,6 +99,8 @@ export interface ResultadoTimbrada {
   radioM: number | null;
   sitio: { tipo: 'AGENCIA' | 'BODEGA'; nombre: string } | null;
   mensaje: string;
+  /** La marca se aceptó, pero hay algo que decirle a la persona (entrada antes de su hora). */
+  alerta: string | null;
 }
 
 export interface TimbradaApi {

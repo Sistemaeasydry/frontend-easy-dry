@@ -133,8 +133,8 @@ export function problemaDeSemana(semana: SemanaHorario): string | null {
     if (!d.trabaja) continue;
     if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(d.entrada) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(d.salida)) return `${NOMBRES_DIA[i]}: escribe la entrada y la salida.`;
     if (d.entrada >= d.salida) return `${NOMBRES_DIA[i]}: la salida debe ser posterior a la entrada (no se admiten turnos que cruzan la medianoche).`;
-    if (d.entrada >= '12:00') return `${NOMBRES_DIA[i]}: la entrada debe ser antes de las 12:00 (desde el mediodía las marcas cuentan como salida).`;
-    if (d.salida < '12:00') return `${NOMBRES_DIA[i]}: la salida debe ser desde las 12:00 (antes del mediodía las marcas cuentan como entrada).`;
+    if (d.entrada >= '12:00') return `${NOMBRES_DIA[i]}: la entrada debe ser antes de las 12:00.`;
+    if (d.salida < '12:00') return `${NOMBRES_DIA[i]}: la salida debe ser desde las 12:00.`;
   }
   return null;
 }
