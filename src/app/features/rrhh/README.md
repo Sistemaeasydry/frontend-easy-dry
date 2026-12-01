@@ -8,7 +8,7 @@ Por permisos del rol (Roles y Permisos), no por nombre de rol:
 
 | Permiso | Qué da | Roles oficiales |
 |---|---|---|
-| `rrhh.timbrar` | Timbrar y ver el historial propio | Todos menos ADMIN y SUPER_ADMIN |
+| `rrhh.timbrar` | Timbrar y ver el historial propio | Todos (en ADMIN, SUPER_ADMIN y APROBADOR es voluntaria) |
 | `rrhh.tareas.propias` | Ver y completar las tareas que le asignaron | Todos menos ADMIN y SUPER_ADMIN |
 | `rrhh.tareas.asignar` | Asignar tareas y revisar, devolver, cancelar o reasignar las que asignó | SUPER_ADMIN, ADMIN, SUPERVISOR, coordinadores, LIDER, BACKUP y AUXILIAR |
 | `rrhh.timbradas.ver` | Ver las timbradas del equipo (foto, distancia, horas) | Los mismos que asignan tareas |

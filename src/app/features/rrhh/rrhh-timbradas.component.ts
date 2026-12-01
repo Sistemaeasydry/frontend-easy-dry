@@ -16,7 +16,7 @@ import { exportarCumplimientoExcel, exportarCumplimientoPdf } from './rrhh-horar
 type Pestana = 'marcar' | 'equipo' | 'horarios';
 
 /** Resultado de la última timbrada para mostrar la alerta de aceptada o rechazada. */
-interface Alerta { aceptada: boolean; titulo: string; mensaje: string }
+interface Alerta { aceptada: boolean; advertencia?: boolean; titulo: string; mensaje: string }
 
 const mensajeDe = (e: unknown, defecto: string): string => {
   const m = (e as { error?: { message?: string | string[] } } | null)?.error?.message;
@@ -31,9 +31,9 @@ const aDia = (d: Date): string => {
 };
 
 /**
- * RRHH · Timbradas. «Timbrar»: la persona toma una foto con la cámara; al guardar se lee su ubicación y el servidor decide si es entrada o
- * salida según el horario de la persona (la hora del servidor; solo se puede timbrar dentro de la ventana del horario y en días de
- * trabajo) y valida que esté dentro del radio de su sitio. «Equipo»: el cumplimiento del horario de las personas del alcance de quien consulta.
+ * RRHH · Timbradas. «Timbrar»: la persona toma una foto con la cámara; al guardar se lee su ubicación y el servidor valida que esté dentro
+ * del radio de su sitio. Se puede timbrar a cualquier hora (la del servidor): la primera marca del día es la entrada y la segunda, la
+ * salida. «Equipo»: el cumplimiento del horario de las personas del alcance de quien consulta.
  * «Horarios»: el horario de cada persona, con su historial; solo ADMIN y SUPER_ADMIN lo editan.
  */
 @Component({
@@ -47,7 +47,7 @@ const aDia = (d: Date): string => {
           <i-lucide name="clock" class="w-3.5 h-3.5" aria-hidden="true"></i-lucide><span>RRHH</span>
         </div>
         <h1 class="text-2xl font-extrabold text-slate-900 font-outfit">Timbradas</h1>
-        <p class="text-slate-500 text-xs mt-1 max-w-2xl">Antes de las 12:00 la marca es la entrada y desde las 12:00, la salida. Tu horario dice si fue a tiempo, muy antes o atrasada; en la salida, pasarte de la hora cuenta como extras. La hora la pone el servidor. La foto es siempre de la cámara.</p>
+        <p class="text-slate-500 text-xs mt-1 max-w-2xl">La primera marca del día es la entrada y la segunda, la salida; puedes timbrar a cualquier hora. Tu horario dice si fue a tiempo, muy antes o atrasada; en la salida, pasarte de la hora cuenta como extras. La hora la pone el servidor. La foto es siempre de la cámara.</p>
       </div>
 
       @if (verMarcar || verEquipo) {
@@ -75,8 +75,8 @@ const aDia = (d: Date): string => {
                   <p>Para tu rol timbrar <strong>no es obligatorio</strong>: se registra la hora y si marcaste antes de tu horario ({{ estado.horario.entrada }} a {{ estado.horario.salida }}).</p>
                 } @else if (estado.horario.trabaja && estado.ventanas) {
                   <p>Tu horario de hoy: <strong>{{ estado.horario.entrada }} a {{ estado.horario.salida }}</strong>. Tienes {{ estado.toleranciaMin }} min antes y después de cada hora para estar a tiempo.</p>
-                  <p>Antes de las 12:00 la marca cuenta como <strong>entrada</strong>; desde las 12:00, como <strong>salida</strong>.</p>
-                } @else { <p>Hoy es tu <strong>día libre</strong>.</p> }
+                  <p>Puedes timbrar a cualquier hora: la primera marca es la <strong>entrada</strong> y la segunda, la <strong>salida</strong>.</p>
+                } @else { <p>Hoy es tu <strong>día libre</strong>. Si timbras, se cuenta el tiempo.</p> }
                 @if (!estado.puedeTimbrar && estado.motivoBloqueo) {
                   <p class="rounded-lg border border-amber-200 bg-amber-50 text-amber-900 p-2 font-semibold" role="status">{{ estado.motivoBloqueo }}</p>
                 }
@@ -124,8 +124,8 @@ const aDia = (d: Date): string => {
             </button>
 
             @if (alerta) {
-              <div class="rounded-xl border-2 p-3 flex items-start gap-3" [ngClass]="alerta.aceptada ? 'border-emerald-300 bg-emerald-50 text-emerald-900' : 'border-rose-300 bg-rose-50 text-rose-900'" role="alert">
-                <i-lucide [name]="alerta.aceptada ? 'check-circle' : 'x-circle'" class="w-5 h-5 shrink-0 mt-0.5" aria-hidden="true"></i-lucide>
+              <div class="rounded-xl border-2 p-3 flex items-start gap-3" [ngClass]="!alerta.aceptada ? 'border-rose-300 bg-rose-50 text-rose-900' : alerta.advertencia ? 'border-amber-300 bg-amber-50 text-amber-900' : 'border-emerald-300 bg-emerald-50 text-emerald-900'" role="alert">
+                <i-lucide [name]="!alerta.aceptada ? 'x-circle' : alerta.advertencia ? 'alert-triangle' : 'check-circle'" class="w-5 h-5 shrink-0 mt-0.5" aria-hidden="true"></i-lucide>
                 <div><p class="font-extrabold text-sm">{{ alerta.titulo }}</p><p class="text-xs">{{ alerta.mensaje }}</p></div>
               </div>
             }
@@ -361,8 +361,7 @@ export class RrhhTimbradasComponent implements OnInit, OnDestroy {
   @ViewChild('lienzo') private lienzo?: ElementRef<HTMLCanvasElement>;
 
   ngOnInit(): void {
-    // Un administrador no timbra: solo consulta las timbradas.
-    this.verMarcar = this.auth.puede('rrhh.timbrar') && !this.auth.puede('funcion.administrador');
+    this.verMarcar = this.auth.puede('rrhh.timbrar');
     this.verEquipo = this.auth.puede('rrhh.timbradas.ver');
     this.pestana = this.verMarcar ? 'marcar' : 'equipo';
     if (this.verMarcar) { this.cargarEstado(); this.cargarMias(); this.cargarHorario(); }
@@ -534,8 +533,9 @@ export class RrhhTimbradasComponent implements OnInit, OnDestroy {
       this.paso = 'Registrando…';
       const r = await this.registrar(fotoUrl, pos);
       const marcaTxt = r.tipo === 'ENTRADA' ? 'Entrada' : 'Salida';
-      this.alerta = { aceptada: true, titulo: `${marcaTxt} registrada`, mensaje: r.mensaje };
-      this.toast.success(`${marcaTxt} registrada`, r.mensaje);
+      this.alerta = { aceptada: true, advertencia: !!r.alerta, titulo: `${marcaTxt} registrada`, mensaje: r.alerta ? `${r.alerta} ${r.mensaje}` : r.mensaje };
+      if (r.alerta) this.toast.warning(`${marcaTxt} registrada antes de la hora`, r.alerta);
+      else this.toast.success(`${marcaTxt} registrada`, r.mensaje);
       this.soltarFoto();
       this.cargarEstado();
       this.cargarMias();

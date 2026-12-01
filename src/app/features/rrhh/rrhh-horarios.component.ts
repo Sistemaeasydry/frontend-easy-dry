@@ -36,7 +36,7 @@ const haceDias = (dias: number): string => new Date(Date.now() - 5 * 3_600_000 -
           <h2 class="font-extrabold text-slate-900">Horarios del personal</h2>
           @if (ajuste) {
             <p class="text-xs text-slate-600 mt-1">
-              Tolerancia de puntualidad: <strong>±{{ ajuste.toleranciaMin }} min</strong>. Antes de las 12:00 la marca es entrada; desde las 12:00, salida.
+              Tolerancia de puntualidad: <strong>±{{ ajuste.toleranciaMin }} min</strong>. La primera marca del día es la entrada y la segunda, la salida.
               @if (ajuste.proximoCambio) { <span class="badge badge-info ml-1">Desde el {{ ajuste.proximoCambio.vigenteDesde | date:'dd/MM/yyyy' }}: ±{{ ajuste.proximoCambio.toleranciaMin }} min</span> }
             </p>
           }
