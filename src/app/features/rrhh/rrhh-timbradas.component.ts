@@ -8,7 +8,7 @@ import { AuthService } from '../../core/services/auth.service';
 import { StorageUploadService } from '../../core/services/storage-upload.service';
 import { AjusteHorarioApi, EstadoTimbrada, EvaluacionDiaApi, HorarioPersonaApi, PersonaEquipo, Puntualidad, ResultadoTimbrada, RrhhService, TimbradaApi } from '../../core/services/rrhh.service';
 import { FiltroPersonal, RrhhFiltroPersonalComponent, pasaFiltroPersonal, sinFiltroPersonal } from './rrhh-filtro-personal.component';
-import { ESTADOS_NOVEDAD, ETIQUETA_ESTADO_DIA, ETIQUETA_PUNTUALIDAD, ETIQUETA_PUNTUALIDAD_SALIDA, FILTROS_DIA, pasaFiltroDia, type FiltroDia, contarPuntualidad, type ConteoPuntualidad, ETIQUETA_VERIFICACION, FilaDia, ZONA_ECUADOR, filasDelRango, resumenSemana, textoMinutos } from './rrhh.modelos';
+import { ESTADOS_NOVEDAD, ETIQUETA_ESTADO_DIA, ETIQUETA_PUNTUALIDAD, ETIQUETA_PUNTUALIDAD_SALIDA, FILTROS_DIA, pasaFiltroDia, type FiltroDia, contarPuntualidad, type ConteoPuntualidad, ETIQUETA_VERIFICACION, FilaDia, ZONA_ECUADOR, filasDelRango, resumenSemana, textoHorasMinutos } from './rrhh.modelos';
 import { RrhhHorariosComponent } from './rrhh-horarios.component';
 import { MarcaElegida, RrhhHistorialComponent, RrhhMarcaCeldaComponent, RrhhMarcaDetalleComponent } from './rrhh-marcas.component';
 import { exportarCumplimientoExcel, exportarCumplimientoPdf } from './rrhh-horarios-export';
@@ -156,7 +156,7 @@ const aDia = (d: Date): string => {
               <button type="button" class="btn btn-primary" (click)="cargarMias()">Consultar</button>
             </div>
           </div>
-          <app-rrhh-historial [filas]="misFilas" [tolerancia]="ajuste?.toleranciaMin ?? 10" (ver)="verMarca($event)"></app-rrhh-historial>
+          <app-rrhh-historial [filas]="misFilas" (ver)="verMarca($event)"></app-rrhh-historial>
         </section>
       }
 
@@ -254,7 +254,7 @@ const aDia = (d: Date): string => {
           <div class="overflow-x-auto">
             <table class="w-full text-sm">
               <thead><tr class="text-left text-xs text-slate-500 border-b border-slate-200">
-                <th class="py-2 pr-3 font-bold">Fecha</th><th class="py-2 pr-3 font-bold">Persona</th><th class="py-2 pr-3 font-bold">Horario</th><th class="py-2 pr-3 font-bold">Entrada</th><th class="py-2 pr-3 font-bold">Salida</th><th class="py-2 pr-3 font-bold">Horas programadas</th><th class="py-2 pr-3 font-bold">Horas trabajadas</th><th class="py-2 pr-3 font-bold">Minutos extras</th><th class="py-2 font-bold">Estado</th>
+                <th class="py-2 pr-3 font-bold">Fecha</th><th class="py-2 pr-3 font-bold">Persona</th><th class="py-2 pr-3 font-bold">Horario</th><th class="py-2 pr-3 font-bold">Entrada</th><th class="py-2 pr-3 font-bold">Salida</th><th class="py-2 pr-3 font-bold">Horas programadas</th><th class="py-2 pr-3 font-bold">Horas trabajadas</th><th class="py-2 pr-3 font-bold">Horas extras</th><th class="py-2 font-bold">Estado</th>
               </tr></thead>
               <tbody>
                 @for (d of filasPagina; track d.dia + d.userId) {
@@ -262,11 +262,11 @@ const aDia = (d: Date): string => {
                     <td class="py-2 pr-3 whitespace-nowrap">{{ d.dia | date:'EEE dd/MM' }}</td>
                     <td class="py-2 pr-3"><button type="button" class="text-left font-semibold text-slate-900 hover:text-easydry-blue hover:underline" (click)="verHistorial(d.userId, d.persona)" title="Ver su historial">{{ d.persona }}</button></td>
                     <td class="py-2 pr-3 font-mono text-xs whitespace-nowrap">{{ d.horario ? d.horario.entrada + '–' + d.horario.salida : '—' }}</td>
-                    <td class="py-2 pr-3"><app-rrhh-marca-celda [marca]="d.entrada" [puntualidad]="d.puntualidadEntrada" [minutos]="d.minutosEntrada" [tolerancia]="ajuste?.toleranciaMin ?? 10" (ver)="verMarca($event)"></app-rrhh-marca-celda></td>
-                    <td class="py-2 pr-3"><app-rrhh-marca-celda [marca]="d.salida" [puntualidad]="d.puntualidadSalida" [minutos]="d.minutosSalida" [tolerancia]="ajuste?.toleranciaMin ?? 10" (ver)="verMarca($event)"></app-rrhh-marca-celda></td>
+                    <td class="py-2 pr-3"><app-rrhh-marca-celda [marca]="d.entrada" [puntualidad]="d.puntualidadEntrada" [minutos]="d.minutosEntrada" (ver)="verMarca($event)"></app-rrhh-marca-celda></td>
+                    <td class="py-2 pr-3"><app-rrhh-marca-celda [marca]="d.salida" [puntualidad]="d.puntualidadSalida" [minutos]="d.minutosSalida" (ver)="verMarca($event)"></app-rrhh-marca-celda></td>
                     <td class="py-2 pr-3 font-mono">{{ d.horasProgramadas !== null ? (d.horasProgramadas | number:'1.1-2') + ' h' : '—' }}</td>
                     <td class="py-2 pr-3 font-mono">{{ d.horasReales !== null ? (d.horasReales | number:'1.1-2') + ' h' : '—' }}</td>
-                    <td class="py-2 pr-3 font-mono">{{ d.minutosDespuesSalida !== null ? d.minutosDespuesSalida + ' min' : '—' }}</td>
+                    <td class="py-2 pr-3 font-mono">{{ d.minutosDespuesSalida !== null ? horasMinutos(d.minutosDespuesSalida) : '—' }}</td>
                     <td class="py-2">
                       <span class="badge" [ngClass]="etiqueta(d.estado).clase">{{ etiqueta(d.estado).nombre }}</span>
                       @if (d.observaciones.length > 1) { <span class="block text-[11px] text-slate-500">{{ observaciones(d) }}</span> }
@@ -287,7 +287,7 @@ const aDia = (d: Date): string => {
               </span>
             </div>
           }
-          <p class="text-[11px] text-slate-500">«Sin marca» es un día de trabajo sin ninguna timbrada; puede deberse a un permiso o a vacaciones, que este módulo aún no registra. «Incompleto» es un día con una sola marca: no se calculan horas. Al contar las horas, una marca dentro de ±{{ ajuste?.toleranciaMin ?? 10 }} min vale como la hora exacta del horario. Las horas programadas son las del horario de ese día; los minutos extras son los marcados después de la hora de salida.</p>
+          <p class="text-[11px] text-slate-500">«Sin marca» es un día de trabajo sin ninguna timbrada; puede deberse a un permiso o a vacaciones, que este módulo aún no registra. «Incompleto» es un día con una sola marca: no se calculan horas. Al contar las horas, una marca dentro de ±{{ ajuste?.toleranciaMin ?? 10 }} min vale como la hora exacta del horario. Las horas programadas son las del horario de ese día; las horas extras son el tiempo marcado después de la hora de salida.</p>
         </section>
       }
 
@@ -296,7 +296,7 @@ const aDia = (d: Date): string => {
       <app-modal [isOpen]="!!historialDe" [title]="historialDe ? 'Historial · ' + historialDe.persona : ''" icon="history" size="xl" (close)="historialDe = null">
         @if (historialDe) {
           <p class="text-xs text-slate-500 mb-3">Del {{ desde | date:'dd/MM/yyyy' }} al {{ hasta | date:'dd/MM/yyyy' }} (el periodo consultado en «Timbradas del equipo»).</p>
-          <app-rrhh-historial [filas]="filasDe(historialDe.userId)" [tolerancia]="ajuste?.toleranciaMin ?? 10" (ver)="verMarca($event)"></app-rrhh-historial>
+          <app-rrhh-historial [filas]="filasDe(historialDe.userId)" (ver)="verMarca($event)"></app-rrhh-historial>
         }
       </app-modal>
 
@@ -414,7 +414,7 @@ export class RrhhTimbradasComponent implements OnInit, OnDestroy {
   }
 
   etiqueta(e: EvaluacionDiaApi['estado']) { return ETIQUETA_ESTADO_DIA[e]; }
-  minutos(m: number | null): string { return textoMinutos(m, this.ajuste?.toleranciaMin ?? 10); }
+  readonly horasMinutos = textoHorasMinutos;
   observaciones(d: FilaDia): string { return d.observaciones.map((o) => ETIQUETA_ESTADO_DIA[o].nombre).join(' · '); }
 
   get puedeExportar(): boolean { return this.auth.puede('rrhh-timbradas.equipo.exportar'); }

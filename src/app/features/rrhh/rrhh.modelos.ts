@@ -257,6 +257,11 @@ export function pasaFiltroDia(f: FilaDia, filtro: FiltroDia): boolean {
 /** Estados que merecen atención (los demás son normales o aún no se pueden juzgar). */
 export const ESTADOS_NOVEDAD: ReadonlySet<EstadoDia> = new Set<EstadoDia>(['ATRASO', 'ENTRADA_TEMPRANA', 'SALIDA_ANTICIPADA', 'SALIDA_TARDIA', 'INCOMPLETO', 'SIN_MARCA']);
 
+/** Minutos escritos como horas y minutos: 188 es «3 h 8 min». */
+export function textoHorasMinutos(min: number): string {
+  return `${Math.floor(min / 60)} h ${min % 60} min`;
+}
+
 /** «+40 min», «−5 min» o «a tiempo» (dentro de la tolerancia, o sin dato). */
 export function textoMinutos(min: number | null, toleranciaMin: number): string {
   if (min === null) return '';

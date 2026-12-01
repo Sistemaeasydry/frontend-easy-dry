@@ -1,13 +1,13 @@
 import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
-import { ETIQUETA_ESTADO_DIA, ETIQUETA_PUNTUALIDAD, ETIQUETA_PUNTUALIDAD_SALIDA, FilaDia } from './rrhh.modelos';
+import { ETIQUETA_ESTADO_DIA, ETIQUETA_PUNTUALIDAD, ETIQUETA_PUNTUALIDAD_SALIDA, FilaDia, textoHorasMinutos } from './rrhh.modelos';
 
 /**
  * Exportable de cumplimiento de horario: una fila por persona y día con el horario, las marcas reales, los minutos de atraso o adelanto,
- * las horas programadas, las horas trabajadas y los minutos extras. Sin columnas fijas ni colores de relleno que estorben al imprimir.
+ * las horas programadas, las horas trabajadas y las horas extras. Sin columnas fijas ni colores de relleno que estorben al imprimir.
  */
 
-const ENCABEZADOS = ['Fecha', 'Persona', 'Horario', 'Entrada', 'Salida', 'Min. entrada', 'Min. salida', 'Horas programadas', 'Horas trabajadas', 'Minutos extras', 'Estado entrada', 'Estado salida', 'Lugar entrada', 'Lugar salida', 'Estado del día', 'Observaciones'] as const;
+const ENCABEZADOS = ['Fecha', 'Persona', 'Horario', 'Entrada', 'Salida', 'Min. entrada', 'Min. salida', 'Horas programadas', 'Horas trabajadas', 'Horas extras', 'Estado entrada', 'Estado salida', 'Lugar entrada', 'Lugar salida', 'Estado del día', 'Observaciones'] as const;
 
 const fecha = (dia: string): string => `${dia.slice(8, 10)}/${dia.slice(5, 7)}/${dia.slice(0, 4)}`;
 const minutos = (m: number | null): string => (m === null ? '' : `${m > 0 ? '+' : ''}${m}`);
@@ -24,7 +24,7 @@ export function filasParaExportar(filas: readonly FilaDia[]): string[][] {
     minutos(f.minutosSalida),
     f.horasProgramadas === null ? '' : String(f.horasProgramadas),
     f.horasReales === null ? '' : String(f.horasReales),
-    f.minutosDespuesSalida === null ? '' : String(f.minutosDespuesSalida),
+    f.minutosDespuesSalida === null ? '' : textoHorasMinutos(f.minutosDespuesSalida),
     f.puntualidadEntrada ? ETIQUETA_PUNTUALIDAD[f.puntualidadEntrada].nombre : '',
     f.puntualidadSalida ? ETIQUETA_PUNTUALIDAD_SALIDA[f.puntualidadSalida].nombre : '',
     f.entrada?.sitio?.nombre ?? '',
@@ -61,7 +61,7 @@ export async function exportarCumplimientoExcel(filas: readonly FilaDia[], desde
   for (const fila of filasParaExportar(filas)) {
     const r = hoja.addRow(fila);
     // Las cifras van como número para poder sumarlas y filtrarlas en Excel.
-    for (const col of [8, 9, 10]) { const v = fila[col - 1]; if (v !== '') r.getCell(col).value = Number(v); }
+    for (const col of [8, 9]) { const v = fila[col - 1]; if (v !== '') r.getCell(col).value = Number(v); }
   }
   hoja.columns = [12, 28, 14, 9, 9, 12, 12, 15, 14, 13, 14, 14, 24, 24, 20, 40].map((width) => ({ width }));
   hoja.autoFilter = { from: { row: 3, column: 1 }, to: { row: 3, column: ENCABEZADOS.length } };

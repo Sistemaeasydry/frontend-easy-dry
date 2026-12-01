@@ -194,7 +194,7 @@ const haceDias = (dias: number): string => new Date(Date.now() - 5 * 3_600_000 -
             </div>
             @if (cargandoMarcas) { <p class="py-6 text-center text-sm text-slate-500">Cargando timbradas…</p> }
             @else if (errorMarcas) { <p class="text-xs font-semibold text-rose-700" role="alert">{{ errorMarcas }}</p> }
-            @else { <app-rrhh-historial [filas]="filasMarcas" [tolerancia]="ajuste?.toleranciaMin ?? 10" (ver)="marcaElegida = $event"></app-rrhh-historial> }
+            @else { <app-rrhh-historial [filas]="filasMarcas" (ver)="marcaElegida = $event"></app-rrhh-historial> }
           </div>
         } @else {
         <div class="space-y-3">
