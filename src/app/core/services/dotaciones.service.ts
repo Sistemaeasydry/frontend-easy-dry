@@ -4,7 +4,7 @@ import { EMPTY, Observable, expand, map, reduce } from 'rxjs';
 import { apiUrl } from '../config/env';
 
 export interface CategoriaDotacionApi { id: string; nombre: string; activa: boolean; productos: number }
-export interface TallaStockApi { nombre: string; stock: number }
+export interface TallaStockApi { id?: string; nombre: string; stock: number }
 export interface ProductoDotacionApi { id: string; nombre: string; categoriaId: string; categoria: string; stock: number; activo: boolean; usaTallas: boolean; tallas: TallaStockApi[] }
 export interface MovimientoDotacionApi {
   id: string; tipo: 'INGRESO' | 'SALIDA' | 'AJUSTE'; cantidad: number; stockDespues: number; talla: string | null; nota: string | null; entregaId: string | null; actor: string; creadoEn: string;
@@ -43,6 +43,8 @@ export interface DestinoDotacionApi {
   personas: number;
   /** Fecha de la entrega de este plan que ya tiene pendiente (no se le puede crear otra). */
   pendiente: string | null;
+  /** Por qué ya está cubierto por otra entrega pendiente del plan (individual frente a la de su agencia). */
+  cruce: string | null;
   ultimaEntrega: string | null;
 }
 
@@ -58,7 +60,7 @@ export interface CrearEntregasDotacion {
 export interface TallaEntregadaApi { talla: string; cantidad: number }
 
 /** PROGRAMADA: entrega de fecha futura (se habilita el día que toca). */
-export type EstadoEntregaDotacion = 'PENDIENTE' | 'ENTREGADA' | 'OMITIDA' | 'PROGRAMADA';
+export type EstadoEntregaDotacion = 'PENDIENTE' | 'ENTREGADA' | 'OMITIDA' | 'ANULADA' | 'PROGRAMADA';
 /** Dónde cae una entrega respecto a hoy. */
 export type MomentoEntregaDotacion = 'ATRASADA' | 'HOY' | 'FUTURA' | 'CERRADA';
 /** Filtro de estado del listado: POR_ENTREGAR = atrasadas, de hoy y próximas. */
@@ -90,6 +92,9 @@ export interface EntregaDotacionApi {
   evidencias: Array<{ id: string; key: string; nombre: string; mime: string }>;
 }
 
+/** Lo que pasó con la siguiente entrega al cerrar una: su fecha y, si algo no salió como se esperaba, el motivo. */
+export interface SiguienteDotacionApi { siguienteFecha: string | null; aviso: string | null }
+
 @Injectable({ providedIn: 'root' })
 export class DotacionesService {
   private readonly http = inject(HttpClient);
@@ -116,7 +121,7 @@ export class DotacionesService {
   eliminarPlan(id: string): Observable<unknown> { return this.post('planes/eliminar', { id }); }
 
   productos(): Observable<ProductoDotacionApi[]> { return this.post('productos/list'); }
-  guardarProducto(p: { id?: string; nombre: string; categoriaId: string; activo?: boolean; usaTallas: boolean; tallas?: Array<{ nombre: string; stock?: number }> }): Observable<unknown> { return this.post('productos/guardar', p); }
+  guardarProducto(p: { id?: string; nombre: string; categoriaId: string; activo?: boolean; usaTallas: boolean; tallas?: Array<{ id?: string; nombre: string; stock?: number }> }): Observable<unknown> { return this.post('productos/guardar', p); }
   ingreso(productoId: string, cantidad: number, talla?: string, nota?: string): Observable<{ id: string; stock: number }> { return this.post('productos/ingreso', { productoId, cantidad, talla, nota }); }
   movimientos(productoId: string): Observable<MovimientoDotacionApi[]> { return this.post('productos/movimientos', { productoId }); }
 
@@ -126,7 +131,7 @@ export class DotacionesService {
 
   entregas(filtro: { estado?: FiltroEstadoEntrega; planId?: string; buscar?: string; desde?: string; hasta?: string } = {}): Observable<EntregaDotacionApi[]> { return this.post('entregas/list', filtro); }
   destinosDeEntrega(planId: string): Observable<{ personas: DestinoDotacionApi[]; agencias: DestinoDotacionApi[] }> { return this.post('entregas/destinos', { planId }); }
-  crearEntregas(e: CrearEntregasDotacion): Observable<{ creadas: number; yaPendientes: string[] }> { return this.post('entregas/crear', e); }
+  crearEntregas(e: CrearEntregasDotacion): Observable<{ creadas: number; noCreadas: Array<{ nombre: string; motivo: string }> }> { return this.post('entregas/crear', e); }
   reasignarEntrega(entregaId: string, coordinadorId: string): Observable<unknown> { return this.post('entregas/reasignar', { entregaId, coordinadorId }); }
   registrarEntrega(
     entregaId: string,
@@ -134,10 +139,12 @@ export class DotacionesService {
     evidencias: Array<{ url: string; nombre: string }>,
     recibe: { recibeNombre: string; firmaRecibe: string },
     nota?: string,
-  ): Observable<EntregaDotacionApi & { siguienteFecha: string | null }> {
+  ): Observable<EntregaDotacionApi & SiguienteDotacionApi> {
     return this.post('entregas/registrar', { entregaId, items, evidencias, nota, ...recibe });
   }
   firmaEntrega(entregaId: string): Observable<{ recibeNombre: string | null; firma: string | null }> { return this.post('entregas/firma', { entregaId }); }
   coordinadores(): Observable<CoordinadorDotacionApi[]> { return this.post('coordinadores/list'); }
-  omitirEntrega(entregaId: string, motivo: string, noRepetir: boolean): Observable<{ siguienteFecha: string | null }> { return this.post('entregas/omitir', { entregaId, motivo, noRepetir }); }
+  cambiarFecha(entregaId: string, fecha: string): Observable<unknown> { return this.post('entregas/fecha', { entregaId, fecha }); }
+  anularEntrega(entregaId: string, motivo: string, programarSiguiente: boolean): Observable<SiguienteDotacionApi> { return this.post('entregas/anular', { entregaId, motivo, programarSiguiente }); }
+  omitirEntrega(entregaId: string, motivo: string, noRepetir: boolean): Observable<SiguienteDotacionApi> { return this.post('entregas/omitir', { entregaId, motivo, noRepetir }); }
 }

@@ -44,6 +44,7 @@ const ETIQUETA_ESTADO: Record<EstadoEntregaDotacion, { texto: string; clase: str
   PENDIENTE: { texto: 'Pendiente', clase: 'bg-amber-100 text-amber-800 border-amber-200' },
   ENTREGADA: { texto: 'Entregada', clase: 'bg-emerald-100 text-emerald-800 border-emerald-200' },
   OMITIDA: { texto: 'Omitida', clase: 'bg-slate-100 text-slate-600 border-slate-200' },
+  ANULADA: { texto: 'Anulada', clase: 'bg-rose-50 text-rose-700 border-rose-200' },
   PROGRAMADA: { texto: 'Programada', clase: 'bg-sky-100 text-sky-800 border-sky-200' },
 };
 
@@ -55,7 +56,7 @@ const TITULO_GRUPO: Record<MomentoEntregaDotacion, string> = {
 };
 
 interface FilaPlan { productoId: string; cantidad: number }
-interface FilaTalla { nombre: string; stock: number; nueva: boolean }
+interface FilaTalla { id?: string; nombre: string; stock: number; nueva: boolean }
 
 interface ModalNueva {
   planId: string;
@@ -102,10 +103,17 @@ type ItemEntrega = EntregaDotacionApi['items'][number];
             <h2 class="font-extrabold text-slate-900">Entregas</h2>
             @if (puede('dotaciones.planes.gestionar')) { <button type="button" class="btn btn-primary btn-sm" (click)="abrirNueva()"><i-lucide name="plus" class="w-4 h-4" aria-hidden="true"></i-lucide> Nueva entrega</button> }
           </div>
+          @if (aviso) {
+            <div class="flex items-start gap-3 rounded-xl border-2 border-amber-300 bg-amber-50 text-amber-900 p-3" role="alert">
+              <i-lucide name="triangle-alert" class="w-5 h-5 shrink-0 mt-0.5" aria-hidden="true"></i-lucide>
+              <p class="flex-1 text-sm font-semibold">{{ aviso }}</p>
+              <button type="button" class="btn btn-secondary btn-sm" (click)="aviso = ''">Entendido</button>
+            </div>
+          }
           <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
             <div>
-              <label class="field-label" for="de-buscar">Persona</label>
-              <input id="de-buscar" class="field" [(ngModel)]="buscar" (ngModelChange)="cargarEntregas()" placeholder="Nombre o apellido…" autocomplete="off">
+              <label class="field-label" for="de-buscar">Persona o agencia</label>
+              <input id="de-buscar" class="field" [(ngModel)]="buscar" (ngModelChange)="cargarEntregas()" placeholder="Nombre, apellido o agencia…" autocomplete="off">
             </div>
             <div>
               <label class="field-label" for="de-plan">Plan</label>
@@ -122,6 +130,7 @@ type ItemEntrega = EntregaDotacionApi['items'][number];
                 <option value="PROGRAMADA">Próximas</option>
                 <option value="ENTREGADA">Entregadas</option>
                 <option value="OMITIDA">Omitidas</option>
+                <option value="ANULADA">Anuladas</option>
                 <option value="">Todas</option>
               </select>
             </div>
@@ -158,7 +167,7 @@ type ItemEntrega = EntregaDotacionApi['items'][number];
                       <td class="pr-3"><p class="font-bold text-slate-800">{{ e.persona }}</p>
                         @if (e.modo === 'AGENCIA') { <p class="text-[11px] text-slate-500">Entrega a la agencia completa@if (e.personasCubiertas) { · {{ e.personasCubiertas }} personas }</p> }
                         @else { <p class="text-[11px] text-slate-500">{{ e.rol }}@if (e.agencia) { · {{ e.agencia }} }</p> }</td>
-                      <td class="pr-3"><p>{{ e.plan }}</p><p class="text-[11px] text-slate-500">Entrega: {{ e.coordinador || 'Sin asignar' }}</p></td>
+                      <td class="pr-3"><p>{{ e.plan }}</p><p class="text-[11px]" [ngClass]="!e.coordinador && (e.estado === 'PENDIENTE' || e.estado === 'PROGRAMADA') ? 'text-amber-700 font-bold' : 'text-slate-500'">Entrega: {{ e.coordinador || 'Sin asignar' }}</p></td>
                       <td class="pr-3 text-xs">
                         @for (i of e.items; track i.id) { <p>{{ i.producto }} · {{ e.estado === 'ENTREGADA' ? (i.cantidadEntregada ?? 0) + ' de ' + i.cantidadPlan : i.cantidadPlan }}@if (i.tallas.length) { ({{ textoTallas(i.tallas) }}) }</p> }
                       </td>
@@ -173,7 +182,11 @@ type ItemEntrega = EntregaDotacionApi['items'][number];
                           <button type="button" class="btn btn-secondary btn-sm" (click)="verEntrega(e)">Ver</button>
                         }
                         @if ((e.estado === 'PENDIENTE' || e.estado === 'PROGRAMADA') && puede('dotaciones.planes.gestionar')) {
-                          <button type="button" class="btn btn-secondary btn-sm ml-1" (click)="abrirReasignar(e)">Cambiar quién entrega</button>
+                          <span class="flex justify-end gap-1 mt-1">
+                            <button type="button" class="btn btn-secondary btn-sm" (click)="abrirReasignar(e)">Cambiar quién entrega</button>
+                            <button type="button" class="btn btn-secondary btn-sm" (click)="abrirCambiarFecha(e)">Cambiar fecha</button>
+                            <button type="button" class="btn btn-secondary btn-sm !text-rose-700" (click)="abrirAnular(e)">Anular</button>
+                          </span>
                         }
                       </td>
                     </tr>
@@ -467,7 +480,7 @@ type ItemEntrega = EntregaDotacionApi['items'][number];
           <div class="space-y-3 text-sm">
             <p class="text-xs text-slate-600">{{ detalle.plan }} · {{ etiqueta[detalle.estado].texto }}@if (detalle.entregadaEn) { el {{ detalle.entregadaEn | date:'dd/MM/yyyy HH:mm':'-0500' }} }</p>
             <ul class="text-xs space-y-0.5">@for (i of detalle.items; track i.id) { <li>{{ i.producto }}: {{ i.cantidadEntregada ?? 0 }} de {{ i.cantidadPlan }}@if (i.tallas.length) { · tallas {{ textoTallas(i.tallas) }} }</li> }</ul>
-            @if (detalle.nota) { <p class="text-xs"><strong>Nota:</strong> {{ detalle.nota }}</p> }
+            @if (detalle.nota) { <p class="text-xs"><strong>{{ detalle.estado === 'ENTREGADA' ? 'Nota' : 'Motivo' }}:</strong> {{ detalle.nota }}</p> }
             @if (detalle.coordinador) { <p class="text-xs"><strong>Asignada a:</strong> {{ detalle.coordinador }}</p> }
             @if (detalle.firmada) {
               <div class="space-y-1">
@@ -507,10 +520,10 @@ type ItemEntrega = EntregaDotacionApi['items'][number];
                   @if (modalNueva.cargando) { <p class="text-sm text-slate-500">Cargando…</p> }
                   @else if (!destinosVisibles().length) { <p class="text-sm text-slate-500">Nadie del alcance del plan coincide.</p> }
                   @for (d of destinosVisibles(); track d.id) {
-                    <label class="flex items-start gap-2 text-sm" [class.opacity-50]="d.pendiente">
-                      <input type="checkbox" class="mt-1" [checked]="modalNueva.elegidos.includes(d.id)" [disabled]="!!d.pendiente" (change)="alternar(modalNueva.elegidos, d.id)">
+                    <label class="flex items-start gap-2 text-sm" [class.opacity-50]="d.pendiente || d.cruce">
+                      <input type="checkbox" class="mt-1" [checked]="modalNueva.elegidos.includes(d.id)" [disabled]="!!d.pendiente || !!d.cruce" (change)="alternar(modalNueva.elegidos, d.id)">
                       <span><span class="font-bold text-slate-800">{{ d.nombre }}</span>
-                        <span class="block text-[11px] text-slate-500">@if (modalNueva.modo === 'AGENCIA') { {{ d.personas }} personas } @else { {{ d.rol }}@if (d.agencia) { · {{ d.agencia }} } }@if (d.pendiente) { · ya tiene una pendiente para el {{ d.pendiente }} } @else if (d.ultimaEntrega) { · última entrega {{ d.ultimaEntrega }} }</span>
+                        <span class="block text-[11px] text-slate-500">@if (modalNueva.modo === 'AGENCIA') { {{ d.personas }} personas } @else { {{ d.rol }}@if (d.agencia) { · {{ d.agencia }} } }@if (d.pendiente) { · ya tiene una pendiente para el {{ d.pendiente }} } @else if (d.cruce) { · {{ d.cruce }} } @else if (d.ultimaEntrega) { · última entrega {{ d.ultimaEntrega }} }</span>
                       </span>
                     </label>
                   }
@@ -544,6 +557,29 @@ type ItemEntrega = EntregaDotacionApi['items'][number];
               </select>
             </div>
             <div class="flex justify-end gap-2"><button type="button" class="btn btn-secondary" (click)="modalReasignar = null">Cancelar</button><button type="submit" class="btn btn-primary" [disabled]="guardando">Guardar</button></div>
+          </form>
+        }
+      </app-modal>
+
+      <app-modal [isOpen]="!!modalFecha" [title]="modalFecha ? 'Cambiar fecha · ' + modalFecha.entrega.persona : ''" icon="calendar" size="sm" (close)="modalFecha = null">
+        @if (modalFecha) {
+          <form class="space-y-3" (ngSubmit)="cambiarFecha()">
+            <p class="text-xs text-slate-600">{{ modalFecha.entrega.plan }} · hoy está para el {{ modalFecha.entrega.fechaProgramada }}</p>
+            <div><label class="field-label" for="cf-fecha">Nueva fecha *</label><input id="cf-fecha" name="fecha" type="date" class="field" [min]="hoy" [(ngModel)]="modalFecha.fecha"></div>
+            <div class="flex justify-end gap-2"><button type="button" class="btn btn-secondary" (click)="modalFecha = null">Cancelar</button><button type="submit" class="btn btn-primary" [disabled]="guardando">Guardar</button></div>
+          </form>
+        }
+      </app-modal>
+
+      <app-modal [isOpen]="!!modalAnular" [title]="modalAnular ? 'Anular entrega · ' + modalAnular.entrega.persona : ''" icon="x-circle" size="sm" (close)="modalAnular = null">
+        @if (modalAnular) {
+          <form class="space-y-3" (ngSubmit)="anular()">
+            <p class="text-xs text-slate-600">{{ modalAnular.entrega.plan }} · programada para el {{ modalAnular.entrega.fechaProgramada }}. No se descuenta stock y queda en el historial como anulada.</p>
+            <div><label class="field-label" for="an-motivo">Motivo * (mínimo 5 caracteres)</label><input id="an-motivo" name="motivo" class="field" [(ngModel)]="modalAnular.motivo" maxlength="300" placeholder="Creada por error, fecha equivocada…"></div>
+            @if (modalAnular.entrega.repiteCadaMeses) {
+              <label class="flex items-start gap-2 text-sm"><input type="checkbox" name="programarSiguiente" class="mt-1" [(ngModel)]="modalAnular.programarSiguiente"> <span>Programar la siguiente, {{ meses(modalAnular.entrega.repiteCadaMeses) }} después de la fecha anulada. Sin marcar, no se programa nada más.</span></label>
+            }
+            <div class="flex justify-end gap-2"><button type="button" class="btn btn-secondary" (click)="modalAnular = null">Cancelar</button><button type="submit" class="btn btn-primary" [disabled]="guardando">Anular entrega</button></div>
           </form>
         }
       </app-modal>
@@ -598,6 +634,10 @@ export class RrhhDotacionesComponent implements OnInit {
   modalOmitir: { entrega: EntregaDotacionApi; motivo: string; noRepetir: boolean } | null = null;
   modalNueva: ModalNueva | null = null;
   modalReasignar: { entrega: EntregaDotacionApi; coordinadorId: string } | null = null;
+  modalFecha: { entrega: EntregaDotacionApi; fecha: string } | null = null;
+  modalAnular: { entrega: EntregaDotacionApi; motivo: string; programarSiguiente: boolean } | null = null;
+  /** Lo que quedó pendiente de atender después de cerrar una entrega; se muestra hasta que se cierra. */
+  aviso = '';
   readonly hoy = hoyEcuador();
   detalle: EntregaDotacionApi | null = null;
 
@@ -726,7 +766,7 @@ export class RrhhDotacionesComponent implements OnInit {
   }
 
   abrirProducto(p?: ProductoDotacionApi): void {
-    const tallas = p?.tallas.map((t) => ({ nombre: t.nombre, stock: t.stock, nueva: false })) ?? [];
+    const tallas = p?.tallas.map((t) => ({ id: t.id, nombre: t.nombre, stock: t.stock, nueva: false })) ?? [];
     this.modalProducto = {
       id: p?.id, nombre: p?.nombre ?? '', categoriaId: p?.categoriaId ?? '', activo: p?.activo ?? true,
       usaTallas: p?.usaTallas ?? false, usabaTallas: p?.usaTallas ?? false, stock: p?.stock ?? 0, repartir: false, tallas,
@@ -746,7 +786,10 @@ export class RrhhDotacionesComponent implements OnInit {
   guardarProducto(): void {
     const m = this.modalProducto;
     if (!m || !m.nombre.trim() || !m.categoriaId) { this.toast.warning('Faltan datos', 'Escribe el nombre y elige la categoría.'); return; }
-    const tallas = m.tallas.filter((t) => t.nombre.trim()).map((t) => ({ nombre: t.nombre.trim(), ...(m.repartir ? { stock: Number(t.stock) || 0 } : {}) }));
+    // Borrar el nombre de una talla que ya existe no la quita: para eso está el botón de eliminar.
+    if (m.usaTallas && m.tallas.some((t) => t.id && !t.nombre.trim())) { this.toast.warning('Falta un nombre', 'Escribe el nombre de cada talla o quítala con el botón de eliminar.'); return; }
+    const tallas = m.tallas.filter((t) => t.nombre.trim()).map((t) => ({ ...(t.id && m.usabaTallas ? { id: t.id } : {}), nombre: t.nombre.trim(), ...(m.repartir ? { stock: Number(t.stock) || 0 } : {}) }));
+    if (m.usaTallas && new Set(tallas.map((t) => t.nombre.toLowerCase())).size !== tallas.length) { this.toast.warning('Tallas repetidas', 'Cada talla debe tener un nombre distinto.'); return; }
     if (m.usaTallas && !tallas.length) { this.toast.warning('Faltan las tallas', 'Escribe al menos una talla.'); return; }
     if (m.usaTallas && m.repartir && tallas.reduce((n, t) => n + (t.stock ?? 0), 0) !== m.stock) { this.toast.warning('Revisa el reparto', `Las tallas deben sumar ${m.stock}.`); return; }
     this.guardando = true;
@@ -869,14 +912,14 @@ export class RrhhDotacionesComponent implements OnInit {
   }
 
   todosVisiblesElegidos(): boolean {
-    const libres = this.destinosVisibles().filter((d) => !d.pendiente);
+    const libres = this.destinosVisibles().filter((d) => !d.pendiente && !d.cruce);
     return libres.length > 0 && libres.every((d) => this.modalNueva?.elegidos.includes(d.id));
   }
 
   elegirVisibles(): void {
     const m = this.modalNueva;
     if (!m) return;
-    const libres = this.destinosVisibles().filter((d) => !d.pendiente).map((d) => d.id);
+    const libres = this.destinosVisibles().filter((d) => !d.pendiente && !d.cruce).map((d) => d.id);
     m.elegidos = this.todosVisiblesElegidos() ? m.elegidos.filter((id) => !libres.includes(id)) : [...new Set([...m.elegidos, ...libres])];
   }
 
@@ -893,8 +936,10 @@ export class RrhhDotacionesComponent implements OnInit {
         this.guardando = false;
         this.modalNueva = null;
         this.cargarEntregas();
-        const omitidas = r.yaPendientes.length ? ` Ya tenían una pendiente o en esa fecha: ${r.yaPendientes.join(', ')}.` : '';
-        this.toast.success(r.creadas === 1 ? '1 entrega creada' : `${r.creadas} entregas creadas`, omitidas.trim());
+        this.aviso = r.noCreadas.length ? `No se crearon ${r.noCreadas.length}: ${r.noCreadas.map((n) => `${n.nombre} (${n.motivo})`).join('; ')}.` : '';
+        const titulo = r.creadas === 1 ? '1 entrega creada' : `${r.creadas} entregas creadas`;
+        if (r.creadas) this.toast.success(titulo, '');
+        else this.toast.warning('No se creó ninguna entrega', 'Revisa el aviso en la lista.');
       },
       error: (e) => { this.guardando = false; this.toast.error('No se pudo crear la entrega', mensajeDe(e, 'Inténtalo de nuevo.')); },
     });
@@ -913,6 +958,35 @@ export class RrhhDotacionesComponent implements OnInit {
     this.api.reasignarEntrega(m.entrega.id, m.coordinadorId).subscribe({
       next: () => { this.guardando = false; this.modalReasignar = null; this.cargarEntregas(); this.toast.success('Entrega reasignada', ''); },
       error: (e) => { this.guardando = false; this.toast.error('No se pudo reasignar', mensajeDe(e, 'Inténtalo de nuevo.')); },
+    });
+  }
+
+  abrirCambiarFecha(entrega: EntregaDotacionApi): void {
+    // Una atrasada se propone para hoy: no se puede mover al pasado.
+    this.modalFecha = { entrega, fecha: entrega.fechaProgramada < this.hoy ? this.hoy : entrega.fechaProgramada };
+  }
+
+  cambiarFecha(): void {
+    const m = this.modalFecha;
+    if (!m) return;
+    if (!m.fecha || m.fecha < this.hoy) { this.toast.warning('Revisa la fecha', 'Debe ser hoy o una fecha futura.'); return; }
+    this.guardando = true;
+    this.api.cambiarFecha(m.entrega.id, m.fecha).subscribe({
+      next: () => { this.guardando = false; this.modalFecha = null; this.cargarEntregas(); this.toast.success('Fecha cambiada', ''); },
+      error: (e) => { this.guardando = false; this.toast.error('No se pudo cambiar la fecha', mensajeDe(e, 'Inténtalo de nuevo.')); },
+    });
+  }
+
+  abrirAnular(entrega: EntregaDotacionApi): void { this.modalAnular = { entrega, motivo: '', programarSiguiente: false }; }
+
+  anular(): void {
+    const m = this.modalAnular;
+    if (!m) return;
+    if (m.motivo.trim().length < 5) { this.toast.warning('Falta el motivo', 'Escribe al menos 5 caracteres.'); return; }
+    this.guardando = true;
+    this.api.anularEntrega(m.entrega.id, m.motivo.trim(), m.programarSiguiente).subscribe({
+      next: (r) => { this.guardando = false; this.modalAnular = null; this.aviso = r.aviso ?? ''; this.cargarEntregas(); this.toast.success('Entrega anulada', r.siguienteFecha ? `La siguiente quedó para el ${r.siguienteFecha}.` : ''); },
+      error: (e) => { this.guardando = false; this.toast.error('No se pudo anular', mensajeDe(e, 'Inténtalo de nuevo.')); },
     });
   }
 
@@ -972,6 +1046,7 @@ export class RrhhDotacionesComponent implements OnInit {
         this.guardando = false;
         this.cerrarEntrega();
         this.cargarEntregas();
+        this.aviso = r.aviso ?? '';
         this.toast.success('Entrega registrada', r.siguienteFecha ? `La siguiente quedó programada para el ${r.siguienteFecha}.` : 'El stock se descontó y quedó la firma de quien recibió.');
       },
       error: (e) => { this.guardando = false; m.firmando = false; this.toast.error('No se pudo registrar la entrega', mensajeDe(e, 'Inténtalo de nuevo.')); },
@@ -986,7 +1061,7 @@ export class RrhhDotacionesComponent implements OnInit {
     if (m.motivo.trim().length < 5) { this.toast.warning('Falta el motivo', 'Escribe al menos 5 caracteres.'); return; }
     this.guardando = true;
     this.api.omitirEntrega(m.entrega.id, m.motivo.trim(), m.noRepetir).subscribe({
-      next: (r) => { this.guardando = false; this.modalOmitir = null; this.cargarEntregas(); this.toast.success('Entrega omitida', r.siguienteFecha ? `La siguiente quedó para el ${r.siguienteFecha}.` : ''); },
+      next: (r) => { this.guardando = false; this.modalOmitir = null; this.aviso = r.aviso ?? ''; this.cargarEntregas(); this.toast.success('Entrega omitida', r.siguienteFecha ? `La siguiente quedó para el ${r.siguienteFecha}.` : ''); },
       error: (e) => { this.guardando = false; this.toast.error('No se pudo omitir', mensajeDe(e, 'Inténtalo de nuevo.')); },
     });
   }
