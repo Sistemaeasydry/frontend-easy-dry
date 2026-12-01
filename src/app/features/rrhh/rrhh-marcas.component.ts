@@ -14,7 +14,7 @@ import { MediaError, mensajeEstado } from '../../core/services/media-privada';
 import type { Puntualidad, TimbradaApi } from '../../core/services/rrhh.service';
 import {
   ETIQUETA_ESTADO_DIA, ETIQUETA_VERIFICACION, FILTROS_DIA, FilaDia, ZONA_ECUADOR, contarPuntualidad, etiquetasDeMarca,
-  pasaFiltroDia, textoMinutos, type ConteoPuntualidad, type FiltroDia,
+  pasaFiltroDia, textoHorasMinutos, type ConteoPuntualidad, type FiltroDia,
 } from './rrhh.modelos';
 
 /** Lo que se muestra al abrir una marca: la marca y cómo quedó frente al horario. */
@@ -41,7 +41,6 @@ const lugarDe = (m: TimbradaApi): string => (m.sitio ? `${m.sitio.tipo === 'AGEN
             <span class="font-mono font-bold text-easydry-blue">{{ marca.marcadaEn | date:'HH:mm':zona }}</span>
             @if (puntualidad) { <span class="badge" [ngClass]="etiquetas[puntualidad].clase">{{ etiquetas[puntualidad].nombre }}</span> }
           </span>
-          <span class="block text-[11px] text-slate-500">{{ textoDeMinutos }}</span>
           <span class="flex items-start gap-1 text-[11px] text-slate-700 max-w-48">
             <i-lucide name="map-pin" class="w-3 h-3 shrink-0 mt-0.5 text-violet-600" aria-hidden="true"></i-lucide>
             <span>{{ lugar }}@if (marca.distanciaM !== null) { · a {{ marca.distanciaM | number:'1.0-0' }} m }</span>
@@ -55,17 +54,11 @@ export class RrhhMarcaCeldaComponent {
   @Input() marca: TimbradaApi | null = null;
   @Input() puntualidad: Puntualidad | null = null;
   @Input() minutos: number | null = null;
-  @Input() tolerancia = 10;
   @Output() ver = new EventEmitter<MarcaElegida>();
 
   readonly zona = ZONA_ECUADOR;
   get etiquetas() { return etiquetasDeMarca(this.marca?.tipo ?? 'ENTRADA'); }
   get lugar(): string { return this.marca ? lugarDe(this.marca) : ''; }
-  get textoDeMinutos(): string {
-    // En la salida, los minutos hechos después de la hora son extras (se muestran todos, aunque estén dentro de la tolerancia).
-    if (this.marca?.tipo === 'SALIDA' && this.minutos !== null && this.minutos > 0) return `+${this.minutos} min extras`;
-    return textoMinutos(this.minutos, this.tolerancia);
-  }
 
   abrir(): void {
     if (this.marca) this.ver.emit({ marca: this.marca, puntualidad: this.puntualidad, minutos: this.minutos });
@@ -255,18 +248,18 @@ export class RrhhMarcaDetalleComponent implements OnChanges {
       <div class="overflow-x-auto">
         <table class="w-full text-sm">
           <thead><tr class="text-left text-xs text-slate-500 border-b border-slate-200">
-            <th class="py-2 pr-3 font-bold">Fecha</th><th class="py-2 pr-3 font-bold">Horario</th><th class="py-2 pr-3 font-bold">Entrada</th><th class="py-2 pr-3 font-bold">Salida</th><th class="py-2 pr-3 font-bold">Horas programadas</th><th class="py-2 pr-3 font-bold">Horas trabajadas</th><th class="py-2 pr-3 font-bold">Minutos extras</th><th class="py-2 font-bold">Estado del día</th>
+            <th class="py-2 pr-3 font-bold">Fecha</th><th class="py-2 pr-3 font-bold">Horario</th><th class="py-2 pr-3 font-bold">Entrada</th><th class="py-2 pr-3 font-bold">Salida</th><th class="py-2 pr-3 font-bold">Horas programadas</th><th class="py-2 pr-3 font-bold">Horas trabajadas</th><th class="py-2 pr-3 font-bold">Horas extras</th><th class="py-2 font-bold">Estado del día</th>
           </tr></thead>
           <tbody>
             @for (d of visibles; track d.dia) {
               <tr class="border-b border-slate-100 align-top">
                 <td class="py-2 pr-3 whitespace-nowrap">{{ d.dia | date:'EEE dd/MM' }}</td>
                 <td class="py-2 pr-3 font-mono text-xs whitespace-nowrap">{{ d.horario ? d.horario.entrada + '–' + d.horario.salida : '—' }}</td>
-                <td class="py-2 pr-3"><app-rrhh-marca-celda [marca]="d.entrada" [puntualidad]="d.puntualidadEntrada" [minutos]="d.minutosEntrada" [tolerancia]="tolerancia" (ver)="ver.emit($event)"></app-rrhh-marca-celda></td>
-                <td class="py-2 pr-3"><app-rrhh-marca-celda [marca]="d.salida" [puntualidad]="d.puntualidadSalida" [minutos]="d.minutosSalida" [tolerancia]="tolerancia" (ver)="ver.emit($event)"></app-rrhh-marca-celda></td>
+                <td class="py-2 pr-3"><app-rrhh-marca-celda [marca]="d.entrada" [puntualidad]="d.puntualidadEntrada" [minutos]="d.minutosEntrada" (ver)="ver.emit($event)"></app-rrhh-marca-celda></td>
+                <td class="py-2 pr-3"><app-rrhh-marca-celda [marca]="d.salida" [puntualidad]="d.puntualidadSalida" [minutos]="d.minutosSalida" (ver)="ver.emit($event)"></app-rrhh-marca-celda></td>
                 <td class="py-2 pr-3 font-mono text-xs">@if (d.horasProgramadas !== null) { {{ d.horasProgramadas | number:'1.1-2' }} h } @else { — }</td>
                 <td class="py-2 pr-3 font-mono text-xs">@if (d.horasReales !== null) { {{ d.horasReales | number:'1.1-2' }} h } @else { — }</td>
-                <td class="py-2 pr-3 font-mono text-xs">@if (d.minutosDespuesSalida !== null) { {{ d.minutosDespuesSalida }} min } @else { — }</td>
+                <td class="py-2 pr-3 font-mono text-xs">@if (d.minutosDespuesSalida !== null) { {{ horasMinutos(d.minutosDespuesSalida) }} } @else { — }</td>
                 <td class="py-2"><span class="badge" [ngClass]="dia(d).clase">{{ dia(d).nombre }}</span></td>
               </tr>
             } @empty {
@@ -280,7 +273,6 @@ export class RrhhMarcaDetalleComponent implements OnChanges {
 })
 export class RrhhHistorialComponent {
   @Input() filas: readonly FilaDia[] = [];
-  @Input() tolerancia = 10;
   @Output() ver = new EventEmitter<MarcaElegida>();
 
   readonly uid = `historial-${Math.random().toString(36).slice(2, 8)}`;
@@ -289,6 +281,7 @@ export class RrhhHistorialComponent {
 
   get conteo(): ConteoPuntualidad { return contarPuntualidad(this.filas); }
   get visibles(): FilaDia[] { return this.filas.filter((f) => pasaFiltroDia(f, this.filtro)); }
+  readonly horasMinutos = textoHorasMinutos;
   dia(d: FilaDia) { return ETIQUETA_ESTADO_DIA[d.estado]; }
 
   get tarjetas(): Array<{ id: FiltroDia; nombre: string; valor: number; color: string; nota?: string }> {

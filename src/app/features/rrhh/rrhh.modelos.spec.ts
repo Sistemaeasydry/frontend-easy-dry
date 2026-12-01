@@ -1,7 +1,7 @@
 import { EvaluacionDiaApi, SemanaHorario, TimbradaApi } from '../../core/services/rrhh.service';
 import {
   HORARIO_POR_DEFECTO, MAX_ADJUNTOS, MAX_ADJUNTO_BYTES, agruparPorDia, copiarSemana, filasDelRango, horasEntre, motivoAdjuntoInvalido, problemaDeSemana,
-  resumenSemana, semanasIguales, textoMinutos, tipoAdjuntoDe, tipoEvidenciaDe,
+  resumenSemana, semanasIguales, textoHorasMinutos, textoMinutos, tipoAdjuntoDe, tipoEvidenciaDe,
 } from './rrhh.modelos';
 
 const marca = (tipo: 'ENTRADA' | 'SALIDA', iso: string, dia: string, userId = 'u1', persona = 'Ana'): TimbradaApi => ({
@@ -98,6 +98,7 @@ describe('RRHH · horarios', () => {
   });
 
   it('los minutos dentro de la tolerancia se leen «a tiempo»', () => {
+    expect([0, 7, 60, 188, 253].map(textoHorasMinutos)).toEqual(['0 h 0 min', '0 h 7 min', '1 h 0 min', '3 h 8 min', '4 h 13 min']);
     expect(textoMinutos(7, 10)).toBe('a tiempo');
     expect(textoMinutos(-10, 10)).toBe('a tiempo');
     expect(textoMinutos(40, 10)).toBe('+40 min');
