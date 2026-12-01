@@ -20,7 +20,9 @@ import {
   MomentoEntregaDotacion,
   MovimientoDotacionApi,
   PlanDotacionApi,
+  ProductoDestinoApi,
   ProductoDotacionApi,
+  TallaStockApi,
   TallaEntregadaApi,
 } from '../../core/services/dotaciones.service';
 import { AdjuntoTareaApi } from '../../core/services/rrhh.service';
@@ -66,8 +68,11 @@ interface ModalNueva {
   buscar: string;
   elegidos: string[];
   cargando: boolean;
-  destinos: { personas: DestinoDotacionApi[]; agencias: DestinoDotacionApi[] };
+  destinos: { personas: DestinoDotacionApi[]; agencias: DestinoDotacionApi[]; productos: ProductoDestinoApi[] };
 }
+
+/** Unidades por talla que se están eligiendo; la clave de cada reparto identifica destino y producto, o el ítem de una entrega. */
+type Repartos = Record<string, Record<string, number | null>>;
 
 type ItemEntrega = EntregaDotacionApi['items'][number];
 
@@ -95,6 +100,25 @@ type ItemEntrega = EntregaDotacionApi['items'][number];
           <button type="button" role="tab" [attr.aria-selected]="pestana === t.id" class="px-4 min-h-11 text-sm font-bold border-b-2 -mb-px transition-colors" [ngClass]="pestana === t.id ? 'border-easydry-blue text-easydry-blue' : 'border-transparent text-slate-500 hover:text-slate-800'" (click)="cambiarPestana(t.id)">{{ t.nombre }}</button>
         }
       </div>
+
+      <!-- Elegir las tallas de un producto: con una unidad se elige de la lista; con varias se reparten. -->
+      <ng-template #selectorTallas let-clave="clave" let-cantidad="cantidad" let-opciones="opciones" let-etiqueta="etiqueta">
+        @if (cantidad === 1) {
+          <select class="field" [name]="'talla-' + clave" [ngModel]="tallaUnica(clave)" (ngModelChange)="fijarTallaUnica(clave, $event)" [attr.aria-label]="'Talla de ' + etiqueta">
+            <option value="">Elige la talla</option>
+            @for (t of opciones; track t.nombre) { <option [value]="t.nombre" [disabled]="t.disponible <= 0 && tallaUnica(clave) !== t.nombre">{{ t.nombre }} · disponibles {{ t.disponible > 0 ? t.disponible : 0 }}</option> }
+          </select>
+        } @else {
+          <p class="text-[11px]" [ngClass]="totalReparto(clave) === cantidad ? 'text-emerald-700 font-bold' : 'text-amber-700 font-bold'">Reparte {{ cantidad }} · llevas {{ totalReparto(clave) }}</p>
+          <div class="grid grid-cols-3 sm:grid-cols-5 gap-2">
+            @for (t of opciones; track t.nombre) {
+              <label class="block"><span class="block text-[11px] font-bold" [ngClass]="t.disponible <= 0 ? 'text-rose-700' : 'text-slate-600'">{{ t.nombre }} · disp. {{ t.disponible > 0 ? t.disponible : 0 }}</span>
+                <input type="number" min="0" class="field" [name]="'rep-' + clave + t.nombre" [(ngModel)]="repartos[clave][t.nombre]" [attr.aria-label]="'Unidades de ' + etiqueta + ' talla ' + t.nombre">
+              </label>
+            }
+          </div>
+        }
+      </ng-template>
 
       <!-- ───────────── Entregas ───────────── -->
       @if (pestana === 'entregas') {
@@ -169,7 +193,7 @@ type ItemEntrega = EntregaDotacionApi['items'][number];
                         @else { <p class="text-[11px] text-slate-500">{{ e.rol }}@if (e.agencia) { · {{ e.agencia }} }</p> }</td>
                       <td class="pr-3"><p>{{ e.plan }}</p><p class="text-[11px]" [ngClass]="!e.coordinador && (e.estado === 'PENDIENTE' || e.estado === 'PROGRAMADA') ? 'text-amber-700 font-bold' : 'text-slate-500'">Entrega: {{ e.coordinador || 'Sin asignar' }}</p></td>
                       <td class="pr-3 text-xs">
-                        @for (i of e.items; track i.id) { <p>{{ i.producto }} · {{ e.estado === 'ENTREGADA' ? (i.cantidadEntregada ?? 0) + ' de ' + i.cantidadPlan : i.cantidadPlan }}@if (i.tallas.length) { ({{ textoTallas(i.tallas) }}) }</p> }
+                        @for (i of e.items; track i.id) { <p>{{ i.producto }} · {{ e.estado === 'ENTREGADA' ? (i.cantidadEntregada ?? 0) + ' de ' + i.cantidadPlan : i.cantidadPlan }}@if (i.tallas.length) { ({{ textoTallas(i.tallas) }}) } @else if (i.usaTallas && (e.estado === 'PENDIENTE' || e.estado === 'PROGRAMADA')) { <span class="text-amber-700 font-bold">· falta la talla</span> }</p> }
                       </td>
                       <td class="pr-3"><span class="inline-block px-2 py-0.5 rounded-full border text-[11px] font-bold" [ngClass]="etiqueta[e.estado].clase">{{ etiqueta[e.estado].texto }}</span></td>
                       <td class="text-right whitespace-nowrap">
@@ -182,7 +206,8 @@ type ItemEntrega = EntregaDotacionApi['items'][number];
                           <button type="button" class="btn btn-secondary btn-sm" (click)="verEntrega(e)">Ver</button>
                         }
                         @if ((e.estado === 'PENDIENTE' || e.estado === 'PROGRAMADA') && puede('dotaciones.planes.gestionar')) {
-                          <span class="flex justify-end gap-1 mt-1">
+                          <span class="flex flex-wrap justify-end gap-1 mt-1">
+                            @if (tieneTallas(e)) { <button type="button" class="btn btn-secondary btn-sm" (click)="abrirTallas(e)">Cambiar tallas</button> }
                             <button type="button" class="btn btn-secondary btn-sm" (click)="abrirReasignar(e)">Cambiar quién entrega</button>
                             <button type="button" class="btn btn-secondary btn-sm" (click)="abrirCambiarFecha(e)">Cambiar fecha</button>
                             <button type="button" class="btn btn-secondary btn-sm !text-rose-700" (click)="abrirAnular(e)">Anular</button>
@@ -229,7 +254,7 @@ type ItemEntrega = EntregaDotacionApi['items'][number];
                     <tr class="border-b border-slate-100">
                       <td class="py-2 pr-3"><p class="font-bold text-slate-800">{{ p.nombre }}</p>@if (p.usaTallas) { <p class="text-[11px] text-slate-500">{{ stockPorTalla(p) }}</p> }</td>
                       <td class="pr-3">{{ p.categoria }}</td>
-                      <td class="pr-3 text-right font-extrabold" [ngClass]="p.stock === 0 ? 'text-rose-700' : 'text-slate-900'">{{ p.stock }}</td>
+                      <td class="pr-3 text-right font-extrabold" [ngClass]="p.stock === 0 ? 'text-rose-700' : 'text-slate-900'">{{ p.stock }}@if (p.reservado) { <span class="block text-[11px] font-bold" [ngClass]="p.reservado > p.stock ? 'text-rose-700' : 'text-slate-500'">reservado {{ p.reservado }} · disponible {{ p.stock - p.reservado }}</span> }</td>
                       <td class="pr-3 text-xs">{{ p.activo ? 'Activo' : 'Inactivo' }}</td>
                       <td class="text-right whitespace-nowrap">
                         @if (puede('dotaciones.productos.ingreso')) { <button type="button" class="btn btn-primary btn-sm" (click)="abrirIngreso(p)">Ingreso</button> }
@@ -383,7 +408,7 @@ type ItemEntrega = EntregaDotacionApi['items'][number];
                 </div>
               }
               <button type="button" class="btn btn-secondary btn-sm" (click)="agregarFila()"><i-lucide name="plus" class="w-4 h-4" aria-hidden="true"></i-lucide> Agregar producto</button>
-              <p class="text-[11px] text-slate-500">La cantidad es por persona. Las tallas se eligen al registrar cada entrega.</p>
+              <p class="text-[11px] text-slate-500">La cantidad es por persona. Las tallas se eligen al crear cada entrega.</p>
             </fieldset>
 
             <fieldset>
@@ -507,7 +532,7 @@ type ItemEntrega = EntregaDotacionApi['items'][number];
             @if (modalNueva.planId) {
               <fieldset class="space-y-2">
                 <legend class="field-label">A quién se entrega *</legend>
-                <select name="modo" class="field" [(ngModel)]="modalNueva.modo" (ngModelChange)="modalNueva.elegidos = []" aria-label="Forma de entrega">
+                <select name="modo" class="field" [(ngModel)]="modalNueva.modo" (ngModelChange)="alCambiarModo()" aria-label="Forma de entrega">
                   <option value="PERSONAS">Persona por persona (firma cada una)</option>
                   <option value="AGENCIA">A la agencia completa (firma una sola persona)</option>
                 </select>
@@ -521,7 +546,7 @@ type ItemEntrega = EntregaDotacionApi['items'][number];
                   @else if (!destinosVisibles().length) { <p class="text-sm text-slate-500">Nadie del alcance del plan coincide.</p> }
                   @for (d of destinosVisibles(); track d.id) {
                     <label class="flex items-start gap-2 text-sm" [class.opacity-50]="d.pendiente || d.cruce">
-                      <input type="checkbox" class="mt-1" [checked]="modalNueva.elegidos.includes(d.id)" [disabled]="!!d.pendiente || !!d.cruce" (change)="alternar(modalNueva.elegidos, d.id)">
+                      <input type="checkbox" class="mt-1" [checked]="modalNueva.elegidos.includes(d.id)" [disabled]="!!d.pendiente || !!d.cruce" (change)="alternarDestino(d.id)">
                       <span><span class="font-bold text-slate-800">{{ d.nombre }}</span>
                         <span class="block text-[11px] text-slate-500">@if (modalNueva.modo === 'AGENCIA') { {{ d.personas }} personas } @else { {{ d.rol }}@if (d.agencia) { · {{ d.agencia }} } }@if (d.pendiente) { · ya tiene una pendiente para el {{ d.pendiente }} } @else if (d.cruce) { · {{ d.cruce }} } @else if (d.ultimaEntrega) { · última entrega {{ d.ultimaEntrega }} }</span>
                       </span>
@@ -530,6 +555,29 @@ type ItemEntrega = EntregaDotacionApi['items'][number];
                 </div>
                 @if (modalNueva.modo === 'AGENCIA') { <p class="text-[11px] text-slate-500">Las cantidades del plan se multiplican por el personal de la agencia que entra en el plan.</p> }
               </fieldset>
+
+              @if (productosConTallas().length && modalNueva.elegidos.length) {
+                <fieldset class="space-y-2">
+                  <legend class="field-label">Tallas *</legend>
+                  <p class="text-[11px] text-slate-500">Vienen marcadas las de la última vez. Las tallas elegidas quedan reservadas; sin disponible no se crea la entrega.</p>
+                  <div class="max-h-72 overflow-y-auto space-y-2">
+                    @for (d of destinosElegidos(); track d.id) {
+                      <div class="rounded-xl border border-slate-200 p-3 space-y-2">
+                        <p class="text-sm font-bold text-slate-800">{{ d.nombre }}</p>
+                        @for (p of productosConTallas(); track p.productoId) {
+                          <div class="space-y-1">
+                            <p class="text-xs text-slate-600">{{ p.producto }} × {{ p.cantidad * d.personas }}</p>
+                            <ng-container *ngTemplateOutlet="selectorTallas; context: { clave: claveReparto(d.id, p.productoId), cantidad: p.cantidad * d.personas, opciones: p.tallas, etiqueta: p.producto + ' para ' + d.nombre }"></ng-container>
+                          </div>
+                        }
+                      </div>
+                    }
+                  </div>
+                  @if (faltantes().length) {
+                    <p class="text-xs font-bold text-rose-700" role="status">No alcanza lo disponible: {{ faltantes().join('; ') }}. A quienes no les alcance no se les creará la entrega.</p>
+                  }
+                </fieldset>
+              }
             }
 
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -557,6 +605,21 @@ type ItemEntrega = EntregaDotacionApi['items'][number];
               </select>
             </div>
             <div class="flex justify-end gap-2"><button type="button" class="btn btn-secondary" (click)="modalReasignar = null">Cancelar</button><button type="submit" class="btn btn-primary" [disabled]="guardando">Guardar</button></div>
+          </form>
+        }
+      </app-modal>
+
+      <app-modal [isOpen]="!!modalTallas" [title]="modalTallas ? 'Tallas · ' + modalTallas.entrega.persona : ''" icon="package-check" size="md" (close)="modalTallas = null">
+        @if (modalTallas) {
+          <form class="space-y-3" (ngSubmit)="guardarTallas()">
+            <p class="text-xs text-slate-600">{{ modalTallas.entrega.plan }} · programada para el {{ modalTallas.entrega.fechaProgramada }}@if (!modalTallas.entrega.reserva) { · todavía no aparta stock: lo hará el día que toca }</p>
+            @for (i of modalTallas.items; track i.id) {
+              <div class="space-y-1">
+                <p class="text-sm font-bold text-slate-800">{{ i.producto }} × {{ i.cantidad }}</p>
+                <ng-container *ngTemplateOutlet="selectorTallas; context: { clave: i.id, cantidad: i.cantidad, opciones: i.opciones, etiqueta: i.producto }"></ng-container>
+              </div>
+            }
+            <div class="flex justify-end gap-2"><button type="button" class="btn btn-secondary" (click)="modalTallas = null">Cancelar</button><button type="submit" class="btn btn-primary" [disabled]="guardando">Guardar tallas</button></div>
           </form>
         }
       </app-modal>
@@ -635,6 +698,8 @@ export class RrhhDotacionesComponent implements OnInit {
   modalNueva: ModalNueva | null = null;
   modalReasignar: { entrega: EntregaDotacionApi; coordinadorId: string } | null = null;
   modalFecha: { entrega: EntregaDotacionApi; fecha: string } | null = null;
+  modalTallas: { entrega: EntregaDotacionApi; items: Array<{ id: string; producto: string; cantidad: number; opciones: TallaStockApi[] }> } | null = null;
+  repartos: Repartos = {};
   modalAnular: { entrega: EntregaDotacionApi; motivo: string; programarSiguiente: boolean } | null = null;
   /** Lo que quedó pendiente de atender después de cerrar una entrega; se muestra hasta que se cierra. */
   aviso = '';
@@ -725,7 +790,7 @@ export class RrhhDotacionesComponent implements OnInit {
 
   meses(n: number | null): string { return `${n} ${n === 1 ? 'mes' : 'meses'}`; }
   textoTallas(tallas: TallaEntregadaApi[]): string { return tallas.map((t) => `${t.talla} ×${t.cantidad}`).join(', '); }
-  stockPorTalla(p: ProductoDotacionApi): string { return p.tallas.map((t) => `${t.nombre}: ${t.stock}`).join(' · '); }
+  stockPorTalla(p: ProductoDotacionApi): string { return p.tallas.map((t) => `${t.nombre}: ${t.stock}${t.reservado ? ` (reservadas ${t.reservado}, disponibles ${t.stock - t.reservado})` : ''}`).join(' · '); }
 
   categoriasActivas(): CategoriaDotacionApi[] { return this.categorias.filter((c) => c.activa); }
   productosActivos(): ProductoDotacionApi[] { return this.productos.filter((p) => p.activo); }
@@ -886,7 +951,8 @@ export class RrhhDotacionesComponent implements OnInit {
   abrirNueva(): void {
     this.api.planes().subscribe({ next: (l) => (this.planesFiltro = l), error: (e) => this.toast.error('No se pudieron cargar los planes', mensajeDe(e, 'Inténtalo de nuevo.')) });
     this.cargarCoordinadores();
-    this.modalNueva = { planId: '', modo: 'PERSONAS', coordinadorId: '', fecha: this.hoy, buscar: '', elegidos: [], cargando: false, destinos: { personas: [], agencias: [] } };
+    this.repartos = {};
+    this.modalNueva = { planId: '', modo: 'PERSONAS', coordinadorId: '', fecha: this.hoy, buscar: '', elegidos: [], cargando: false, destinos: { personas: [], agencias: [], productos: [] } };
   }
 
   cargarDestinosDeEntrega(): void {
@@ -894,7 +960,8 @@ export class RrhhDotacionesComponent implements OnInit {
     if (!m) return;
     const planId = m.planId;
     m.elegidos = [];
-    m.destinos = { personas: [], agencias: [] };
+    this.repartos = {};
+    m.destinos = { personas: [], agencias: [], productos: [] };
     if (!planId) return;
     m.cargando = true;
     this.api.destinosDeEntrega(planId).subscribe({
@@ -921,6 +988,90 @@ export class RrhhDotacionesComponent implements OnInit {
     if (!m) return;
     const libres = this.destinosVisibles().filter((d) => !d.pendiente && !d.cruce).map((d) => d.id);
     m.elegidos = this.todosVisiblesElegidos() ? m.elegidos.filter((id) => !libres.includes(id)) : [...new Set([...m.elegidos, ...libres])];
+    this.prepararRepartos();
+  }
+
+  alCambiarModo(): void {
+    if (this.modalNueva) this.modalNueva.elegidos = [];
+    this.repartos = {};
+  }
+
+  alternarDestino(id: string): void {
+    if (!this.modalNueva) return;
+    this.alternar(this.modalNueva.elegidos, id);
+    this.prepararRepartos();
+  }
+
+  productosConTallas(): ProductoDestinoApi[] { return this.modalNueva?.destinos.productos.filter((p) => p.usaTallas) ?? []; }
+
+  destinosElegidos(): DestinoDotacionApi[] {
+    const m = this.modalNueva;
+    if (!m) return [];
+    return (m.modo === 'AGENCIA' ? m.destinos.agencias : m.destinos.personas).filter((d) => m.elegidos.includes(d.id));
+  }
+
+  claveReparto(destino: string, productoId: string): string { return `${destino}|${productoId}`; }
+
+  /** Cada elegido arranca con sus tallas de la última vez; lo que ya se tocó se respeta. */
+  private prepararRepartos(): void {
+    for (const d of this.destinosElegidos()) {
+      for (const p of this.productosConTallas()) {
+        const clave = this.claveReparto(d.id, p.productoId);
+        this.repartos[clave] ??= this.repartoInicial(p.tallas, d.tallasSugeridas[p.productoId] ?? []);
+      }
+    }
+  }
+
+  private repartoInicial(opciones: TallaStockApi[], tallas: TallaEntregadaApi[]): Record<string, number | null> {
+    return Object.fromEntries(opciones.map((t) => [t.nombre, tallas.find((x) => x.talla === t.nombre)?.cantidad ?? null]));
+  }
+
+  private elegidasDe(clave: string): TallaEntregadaApi[] {
+    return Object.entries(this.repartos[clave] ?? {}).map(([talla, n]) => ({ talla, cantidad: Math.max(0, Math.floor(Number(n) || 0)) })).filter((t) => t.cantidad > 0);
+  }
+
+  totalReparto(clave: string): number { return this.elegidasDe(clave).reduce((n, t) => n + t.cantidad, 0); }
+  tallaUnica(clave: string): string { return this.elegidasDe(clave)[0]?.talla ?? ''; }
+  fijarTallaUnica(clave: string, talla: string): void {
+    this.repartos[clave] = Object.fromEntries(Object.keys(this.repartos[clave] ?? {}).map((t) => [t, t === talla ? 1 : null]));
+  }
+
+  /** Lo que se pide entre todos los elegidos y no cabe en lo disponible. El servidor decide a quién no le alcanza. */
+  faltantes(): string[] {
+    const salida: string[] = [];
+    for (const p of this.productosConTallas()) {
+      for (const t of p.tallas) {
+        const pedidas = this.destinosElegidos().reduce((n, d) => n + (this.elegidasDe(this.claveReparto(d.id, p.productoId)).find((x) => x.talla === t.nombre)?.cantidad ?? 0), 0);
+        const libres = Math.max(0, t.disponible ?? 0);
+        if (pedidas > libres) salida.push(`${p.producto} talla ${t.nombre} (pides ${pedidas}, hay ${libres})`);
+      }
+    }
+    return salida;
+  }
+
+  tieneTallas(e: EntregaDotacionApi): boolean { return e.items.some((i) => i.usaTallas); }
+
+  abrirTallas(entrega: EntregaDotacionApi): void {
+    this.repartos = {};
+    const items = entrega.items.filter((i) => i.usaTallas).map((i) => {
+      // Si esta entrega ya aparta sus unidades, para ella siguen disponibles.
+      const opciones = i.tallasStock.map((t) => ({ ...t, disponible: (t.disponible ?? 0) + (entrega.reserva ? (i.tallas.find((x) => x.talla === t.nombre)?.cantidad ?? 0) : 0) }));
+      this.repartos[i.id] = this.repartoInicial(opciones, i.tallas);
+      return { id: i.id, producto: i.producto, cantidad: i.cantidadPlan, opciones };
+    });
+    this.modalTallas = { entrega, items };
+  }
+
+  guardarTallas(): void {
+    const m = this.modalTallas;
+    if (!m) return;
+    const falta = m.items.find((i) => this.totalReparto(i.id) !== i.cantidad);
+    if (falta) { this.toast.warning('Faltan tallas', `Las tallas de ${falta.producto} deben sumar ${falta.cantidad}.`); return; }
+    this.guardando = true;
+    this.api.cambiarTallas(m.entrega.id, m.items.map((i) => ({ itemId: i.id, tallas: this.elegidasDe(i.id) }))).subscribe({
+      next: () => { this.guardando = false; this.modalTallas = null; this.cargarEntregas(); this.toast.success('Tallas guardadas', ''); },
+      error: (e) => { this.guardando = false; this.toast.error('No se pudieron guardar las tallas', mensajeDe(e, 'Inténtalo de nuevo.')); },
+    });
   }
 
   crearEntregas(): void {
@@ -930,8 +1081,16 @@ export class RrhhDotacionesComponent implements OnInit {
     if (!m.elegidos.length) { this.toast.warning('Falta a quién', 'Marca al menos un destinatario.'); return; }
     if (!m.coordinadorId) { this.toast.warning('Falta quién entrega', 'Elige quién sale a entregar.'); return; }
     if (!m.fecha || m.fecha < this.hoy) { this.toast.warning('Revisa la fecha', 'Debe ser hoy o una fecha futura.'); return; }
+    const tallas: Array<{ destino: string; productoId: string; tallas: TallaEntregadaApi[] }> = [];
+    for (const d of this.destinosElegidos()) {
+      for (const p of this.productosConTallas()) {
+        const clave = this.claveReparto(d.id, p.productoId);
+        if (this.totalReparto(clave) !== p.cantidad * d.personas) { this.toast.warning('Faltan tallas', `Elige las tallas de ${p.producto} para ${d.nombre}: deben sumar ${p.cantidad * d.personas}.`); return; }
+        tallas.push({ destino: d.id, productoId: p.productoId, tallas: this.elegidasDe(clave) });
+      }
+    }
     this.guardando = true;
-    this.api.crearEntregas({ planId: m.planId, modo: m.modo, destinos: m.elegidos, coordinadorId: m.coordinadorId, fecha: m.fecha }).subscribe({
+    this.api.crearEntregas({ planId: m.planId, modo: m.modo, destinos: m.elegidos, coordinadorId: m.coordinadorId, fecha: m.fecha, tallas }).subscribe({
       next: (r) => {
         this.guardando = false;
         this.modalNueva = null;
@@ -995,7 +1154,13 @@ export class RrhhDotacionesComponent implements OnInit {
     const tallas: Record<string, Record<string, number | null>> = {};
     for (const i of entrega.items) {
       cantidades[i.id] = Math.min(i.cantidadPlan, i.stock);
-      if (i.usaTallas) tallas[i.id] = Object.fromEntries(i.tallasStock.map((t) => [t.nombre, null]));
+      if (i.usaTallas) {
+        tallas[i.id] = Object.fromEntries(i.tallasStock.map((t) => {
+          // Vienen puestas las tallas elegidas al crear (hasta donde alcance el stock); se pueden cambiar.
+          const elegida = Math.min(i.tallas.find((x) => x.talla === t.nombre)?.cantidad ?? 0, t.stock);
+          return [t.nombre, elegida || null];
+        }));
+      }
     }
     this.subiendo = false;
     this.modalEntrega = { entrega, cantidades, tallas, fotos: [], nota: '', firmando: false };
