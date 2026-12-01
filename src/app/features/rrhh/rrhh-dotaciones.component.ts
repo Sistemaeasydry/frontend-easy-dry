@@ -556,6 +556,18 @@ type ItemEntrega = EntregaDotacionApi['items'][number];
                 @if (modalNueva.modo === 'AGENCIA') { <p class="text-[11px] text-slate-500">Las cantidades del plan se multiplican por el personal de la agencia que entra en el plan.</p> }
               </fieldset>
 
+              <!-- La sección de tallas nunca desaparece sin decir qué falta para poder elegirlas. -->
+              @if (!modalNueva.cargando && modalNueva.destinos.productos.length) {
+                @if (!productosConTallas().length) {
+                  <div class="rounded-xl border border-amber-300 bg-amber-50 text-amber-900 p-3 text-xs space-y-1" role="status">
+                    <p class="font-bold">No hay tallas que elegir: {{ nombresDeProductos() }} no {{ modalNueva.destinos.productos.length === 1 ? 'maneja' : 'manejan' }} tallas.</p>
+                    <p>Para elegir talla, ve a «Productos y stock» → «Editar» en el producto, marca «Maneja tallas», escribe las tallas y reparte entre ellas el stock que tenga.</p>
+                  </div>
+                } @else if (!modalNueva.elegidos.length) {
+                  <p class="rounded-xl border border-sky-300 bg-sky-50 text-sky-900 p-3 text-xs font-bold" role="status">Marca arriba a quién se entrega y aquí eliges la talla de cada quien.</p>
+                }
+              }
+
               @if (productosConTallas().length && modalNueva.elegidos.length) {
                 <fieldset class="space-y-2">
                   <legend class="field-label">Tallas *</legend>
@@ -1001,6 +1013,8 @@ export class RrhhDotacionesComponent implements OnInit {
     this.alternar(this.modalNueva.elegidos, id);
     this.prepararRepartos();
   }
+
+  nombresDeProductos(): string { return (this.modalNueva?.destinos.productos ?? []).map((p) => `«${p.producto}»`).join(', '); }
 
   productosConTallas(): ProductoDestinoApi[] { return this.modalNueva?.destinos.productos.filter((p) => p.usaTallas) ?? []; }
 
