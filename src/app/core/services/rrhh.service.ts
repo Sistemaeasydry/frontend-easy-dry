@@ -148,6 +148,8 @@ export interface EvaluacionDiaApi {
   horasReales: number | null;
   horasDentroHorario: number | null;
   minutosDespuesSalida: number | null;
+  /** Horas que marca el horario ese día; null en día libre o sin horario. */
+  horasProgramadas: number | null;
 }
 
 export interface DiaHorario { trabaja: boolean; entrada: string; salida: string }

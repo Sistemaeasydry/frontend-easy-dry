@@ -8,7 +8,7 @@ import { AuthService } from '../../core/services/auth.service';
 import { StorageUploadService } from '../../core/services/storage-upload.service';
 import { AjusteHorarioApi, EstadoTimbrada, EvaluacionDiaApi, HorarioPersonaApi, PersonaEquipo, Puntualidad, ResultadoTimbrada, RrhhService, TimbradaApi } from '../../core/services/rrhh.service';
 import { FiltroPersonal, RrhhFiltroPersonalComponent, pasaFiltroPersonal, sinFiltroPersonal } from './rrhh-filtro-personal.component';
-import { ESTADOS_NOVEDAD, ETIQUETA_ESTADO_DIA, ETIQUETA_PUNTUALIDAD, FILTROS_DIA, pasaFiltroDia, type FiltroDia, contarPuntualidad, type ConteoPuntualidad, ETIQUETA_VERIFICACION, FilaDia, ZONA_ECUADOR, filasDelRango, resumenSemana, textoMinutos } from './rrhh.modelos';
+import { ESTADOS_NOVEDAD, ETIQUETA_ESTADO_DIA, ETIQUETA_PUNTUALIDAD, ETIQUETA_PUNTUALIDAD_SALIDA, FILTROS_DIA, pasaFiltroDia, type FiltroDia, contarPuntualidad, type ConteoPuntualidad, ETIQUETA_VERIFICACION, FilaDia, ZONA_ECUADOR, filasDelRango, resumenSemana, textoMinutos } from './rrhh.modelos';
 import { RrhhHorariosComponent } from './rrhh-horarios.component';
 import { MarcaElegida, RrhhHistorialComponent, RrhhMarcaCeldaComponent, RrhhMarcaDetalleComponent } from './rrhh-marcas.component';
 import { exportarCumplimientoExcel, exportarCumplimientoPdf } from './rrhh-horarios-export';
@@ -47,7 +47,7 @@ const aDia = (d: Date): string => {
           <i-lucide name="clock" class="w-3.5 h-3.5" aria-hidden="true"></i-lucide><span>RRHH</span>
         </div>
         <h1 class="text-2xl font-extrabold text-slate-900 font-outfit">Timbradas</h1>
-        <p class="text-slate-500 text-xs mt-1 max-w-2xl">Antes de las 12:00 la marca es la entrada y desde las 12:00, la salida. Tu horario dice si fue a tiempo, muy antes o atrasada. La hora la pone el servidor. La foto es siempre de la cámara.</p>
+        <p class="text-slate-500 text-xs mt-1 max-w-2xl">Antes de las 12:00 la marca es la entrada y desde las 12:00, la salida. Tu horario dice si fue a tiempo, muy antes o atrasada; en la salida, pasarte de la hora cuenta como extras. La hora la pone el servidor. La foto es siempre de la cámara.</p>
       </div>
 
       @if (verMarcar || verEquipo) {
@@ -192,7 +192,7 @@ const aDia = (d: Date): string => {
                 <label class="field-label" for="rs-est-sal">Estado de salida</label>
                 <select id="rs-est-sal" class="field" [(ngModel)]="filtroSalida">
                   <option value="">Todos</option>
-                  @for (o of opcionesPuntualidad; track o.id) { <option [value]="o.id">{{ o.nombre }}</option> }
+                  @for (o of opcionesPuntualidadSalida; track o.id) { <option [value]="o.id">{{ o.nombre }}</option> }
                 </select>
               </div>
               <div>
@@ -254,7 +254,7 @@ const aDia = (d: Date): string => {
           <div class="overflow-x-auto">
             <table class="w-full text-sm">
               <thead><tr class="text-left text-xs text-slate-500 border-b border-slate-200">
-                <th class="py-2 pr-3 font-bold">Fecha</th><th class="py-2 pr-3 font-bold">Persona</th><th class="py-2 pr-3 font-bold">Horario</th><th class="py-2 pr-3 font-bold">Entrada</th><th class="py-2 pr-3 font-bold">Salida</th><th class="py-2 pr-3 font-bold">Horas trabajadas</th><th class="py-2 pr-3 font-bold">Horas en horario</th><th class="py-2 font-bold">Estado</th>
+                <th class="py-2 pr-3 font-bold">Fecha</th><th class="py-2 pr-3 font-bold">Persona</th><th class="py-2 pr-3 font-bold">Horario</th><th class="py-2 pr-3 font-bold">Entrada</th><th class="py-2 pr-3 font-bold">Salida</th><th class="py-2 pr-3 font-bold">Horas programadas</th><th class="py-2 pr-3 font-bold">Horas trabajadas</th><th class="py-2 pr-3 font-bold">Minutos extras</th><th class="py-2 font-bold">Estado</th>
               </tr></thead>
               <tbody>
                 @for (d of filasPagina; track d.dia + d.userId) {
@@ -264,15 +264,16 @@ const aDia = (d: Date): string => {
                     <td class="py-2 pr-3 font-mono text-xs whitespace-nowrap">{{ d.horario ? d.horario.entrada + '–' + d.horario.salida : '—' }}</td>
                     <td class="py-2 pr-3"><app-rrhh-marca-celda [marca]="d.entrada" [puntualidad]="d.puntualidadEntrada" [minutos]="d.minutosEntrada" [tolerancia]="ajuste?.toleranciaMin ?? 10" (ver)="verMarca($event)"></app-rrhh-marca-celda></td>
                     <td class="py-2 pr-3"><app-rrhh-marca-celda [marca]="d.salida" [puntualidad]="d.puntualidadSalida" [minutos]="d.minutosSalida" [tolerancia]="ajuste?.toleranciaMin ?? 10" (ver)="verMarca($event)"></app-rrhh-marca-celda></td>
+                    <td class="py-2 pr-3 font-mono">{{ d.horasProgramadas !== null ? (d.horasProgramadas | number:'1.1-2') + ' h' : '—' }}</td>
                     <td class="py-2 pr-3 font-mono">{{ d.horasReales !== null ? (d.horasReales | number:'1.1-2') + ' h' : '—' }}</td>
-                    <td class="py-2 pr-3 font-mono">{{ d.horasDentroHorario !== null ? (d.horasDentroHorario | number:'1.1-2') + ' h' : '—' }}</td>
+                    <td class="py-2 pr-3 font-mono">{{ d.minutosDespuesSalida !== null ? d.minutosDespuesSalida + ' min' : '—' }}</td>
                     <td class="py-2">
                       <span class="badge" [ngClass]="etiqueta(d.estado).clase">{{ etiqueta(d.estado).nombre }}</span>
                       @if (d.observaciones.length > 1) { <span class="block text-[11px] text-slate-500">{{ observaciones(d) }}</span> }
                     </td>
                   </tr>
                 } @empty {
-                  <tr><td colspan="8" class="py-8 text-center text-sm text-slate-500">{{ cargandoEquipo ? 'Cargando…' : 'No hay días con esos filtros.' }}</td></tr>
+                  <tr><td colspan="9" class="py-8 text-center text-sm text-slate-500">{{ cargandoEquipo ? 'Cargando…' : 'No hay días con esos filtros.' }}</td></tr>
                 }
               </tbody>
             </table>
@@ -286,7 +287,7 @@ const aDia = (d: Date): string => {
               </span>
             </div>
           }
-          <p class="text-[11px] text-slate-500">«Sin marca» es un día de trabajo sin ninguna timbrada; puede deberse a un permiso o a vacaciones, que este módulo aún no registra. «Incompleto» es un día con una sola marca: no se calculan horas. Al contar las horas, una marca dentro de ±{{ ajuste?.toleranciaMin ?? 10 }} min vale como la hora exacta del horario. Las horas en horario descuentan lo trabajado antes de la entrada o después de la salida.</p>
+          <p class="text-[11px] text-slate-500">«Sin marca» es un día de trabajo sin ninguna timbrada; puede deberse a un permiso o a vacaciones, que este módulo aún no registra. «Incompleto» es un día con una sola marca: no se calculan horas. Al contar las horas, una marca dentro de ±{{ ajuste?.toleranciaMin ?? 10 }} min vale como la hora exacta del horario. Las horas programadas son las del horario de ese día; los minutos extras son los marcados después de la hora de salida.</p>
         </section>
       }
 
@@ -344,6 +345,7 @@ export class RrhhTimbradasComponent implements OnInit, OnDestroy {
   filtroSalida: Puntualidad | '' = '';
   readonly puntual = ETIQUETA_PUNTUALIDAD;
   readonly opcionesPuntualidad = (Object.keys(ETIQUETA_PUNTUALIDAD) as Puntualidad[]).map((id) => ({ id, nombre: ETIQUETA_PUNTUALIDAD[id].nombre }));
+  readonly opcionesPuntualidadSalida = (Object.keys(ETIQUETA_PUNTUALIDAD_SALIDA) as Puntualidad[]).map((id) => ({ id, nombre: ETIQUETA_PUNTUALIDAD_SALIDA[id].nombre }));
   filtroPersonal: FiltroPersonal = sinFiltroPersonal();
   cargandoEquipo = false;
   marcasEquipo: TimbradaApi[] = [];

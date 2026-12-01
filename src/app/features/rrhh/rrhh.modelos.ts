@@ -157,7 +157,7 @@ export const ETIQUETA_ESTADO_DIA: Record<EstadoDia, { nombre: string; clase: str
   ATRASO: { nombre: 'Atrasado', clase: 'badge-warn' },
   ENTRADA_TEMPRANA: { nombre: 'Entrada muy antes', clase: 'badge-info' },
   SALIDA_ANTICIPADA: { nombre: 'Salida muy antes', clase: 'badge-warn' },
-  SALIDA_TARDIA: { nombre: 'Salida atrasada', clase: 'badge-info' },
+  SALIDA_TARDIA: { nombre: 'Extras', clase: 'badge-info' },
   INCOMPLETO: { nombre: 'Incompleto', clase: 'badge-warn' },
   SIN_MARCA: { nombre: 'Sin marca', clase: 'badge-danger' },
   DIA_LIBRE: { nombre: 'Día libre', clase: 'badge-neutral' },
@@ -173,6 +173,14 @@ export const ETIQUETA_PUNTUALIDAD: Record<Puntualidad, { nombre: string; clase: 
   MUY_ANTES: { nombre: 'Muy antes', clase: 'badge-info' },
   ATRASADO: { nombre: 'Atrasado', clase: 'badge-danger' },
 };
+
+/** En la salida, pasarse de la hora no es un atraso: son extras. */
+export const ETIQUETA_PUNTUALIDAD_SALIDA: typeof ETIQUETA_PUNTUALIDAD = {
+  ...ETIQUETA_PUNTUALIDAD,
+  ATRASADO: { nombre: 'Extras', clase: 'badge-info' },
+};
+
+export const etiquetasDeMarca = (tipo: 'ENTRADA' | 'SALIDA') => (tipo === 'SALIDA' ? ETIQUETA_PUNTUALIDAD_SALIDA : ETIQUETA_PUNTUALIDAD);
 
 export interface ResumenPersona {
   userId: string;
@@ -230,7 +238,7 @@ export const FILTROS_DIA: ReadonlyArray<{ id: FiltroDia; nombre: string }> = [
   { id: 'A_TIEMPO', nombre: 'Entrada a tiempo' },
   { id: 'MUY_ANTES', nombre: 'Entrada muy antes' },
   { id: 'SALIDA_MUY_ANTES', nombre: 'Salida muy antes' },
-  { id: 'SALIDA_ATRASADA', nombre: 'Salida atrasada' },
+  { id: 'SALIDA_ATRASADA', nombre: 'Salida con extras' },
   { id: 'INCOMPLETO', nombre: 'Incompleto' },
   { id: 'SIN_MARCA', nombre: 'Sin marca' },
 ];
