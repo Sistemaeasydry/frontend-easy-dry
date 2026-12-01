@@ -4,8 +4,9 @@ import { EMPTY, Observable, expand, map, reduce } from 'rxjs';
 import { apiUrl } from '../config/env';
 
 export interface CategoriaDotacionApi { id: string; nombre: string; activa: boolean; productos: number }
-export interface TallaStockApi { id?: string; nombre: string; stock: number }
-export interface ProductoDotacionApi { id: string; nombre: string; categoriaId: string; categoria: string; stock: number; activo: boolean; usaTallas: boolean; tallas: TallaStockApi[] }
+/** `reservado` y `disponible`: lo apartado por las entregas por hacer y lo que queda libre (según de dónde venga el dato). */
+export interface TallaStockApi { id?: string; nombre: string; stock: number; reservado?: number; disponible?: number }
+export interface ProductoDotacionApi { id: string; nombre: string; categoriaId: string; categoria: string; stock: number; reservado: number; activo: boolean; usaTallas: boolean; tallas: TallaStockApi[] }
 export interface MovimientoDotacionApi {
   id: string; tipo: 'INGRESO' | 'SALIDA' | 'AJUSTE'; cantidad: number; stockDespues: number; talla: string | null; nota: string | null; entregaId: string | null; actor: string; creadoEn: string;
 }
@@ -45,8 +46,13 @@ export interface DestinoDotacionApi {
   pendiente: string | null;
   /** Por qué ya está cubierto por otra entrega pendiente del plan (individual frente a la de su agencia). */
   cruce: string | null;
+  /** Por producto, las tallas de la última vez adaptadas a lo que le toca ahora. */
+  tallasSugeridas: Record<string, TallaEntregadaApi[]>;
   ultimaEntrega: string | null;
 }
+
+/** Un producto del plan al crear entregas; `cantidad` es por persona. */
+export interface ProductoDestinoApi { productoId: string; producto: string; cantidad: number; usaTallas: boolean; disponible: number; tallas: TallaStockApi[] }
 
 export interface CrearEntregasDotacion {
   planId: string;
@@ -55,6 +61,7 @@ export interface CrearEntregasDotacion {
   coordinadorId: string;
   /** AAAA-MM-DD */
   fecha: string;
+  tallas: Array<{ destino: string; productoId: string; tallas: TallaEntregadaApi[] }>;
 }
 
 export interface TallaEntregadaApi { talla: string; cantidad: number }
@@ -86,6 +93,8 @@ export interface EntregaDotacionApi {
   fechaProgramada: string;
   estado: EstadoEntregaDotacion;
   momento: MomentoEntregaDotacion;
+  /** Sus unidades ya cuentan como reservadas. */
+  reserva: boolean;
   entregadaEn: string | null;
   nota: string | null;
   items: Array<{ id: string; productoId: string; producto: string; categoria: string; stock: number; cantidadPlan: number; cantidadEntregada: number | null; usaTallas: boolean; tallasStock: TallaStockApi[]; tallas: TallaEntregadaApi[] }>;
@@ -130,7 +139,7 @@ export class DotacionesService {
   estadoPlan(id: string, activo: boolean): Observable<unknown> { return this.post('planes/estado', { id, activo }); }
 
   entregas(filtro: { estado?: FiltroEstadoEntrega; planId?: string; buscar?: string; desde?: string; hasta?: string } = {}): Observable<EntregaDotacionApi[]> { return this.post('entregas/list', filtro); }
-  destinosDeEntrega(planId: string): Observable<{ personas: DestinoDotacionApi[]; agencias: DestinoDotacionApi[] }> { return this.post('entregas/destinos', { planId }); }
+  destinosDeEntrega(planId: string): Observable<{ personas: DestinoDotacionApi[]; agencias: DestinoDotacionApi[]; productos: ProductoDestinoApi[] }> { return this.post('entregas/destinos', { planId }); }
   crearEntregas(e: CrearEntregasDotacion): Observable<{ creadas: number; noCreadas: Array<{ nombre: string; motivo: string }> }> { return this.post('entregas/crear', e); }
   reasignarEntrega(entregaId: string, coordinadorId: string): Observable<unknown> { return this.post('entregas/reasignar', { entregaId, coordinadorId }); }
   registrarEntrega(
@@ -144,6 +153,7 @@ export class DotacionesService {
   }
   firmaEntrega(entregaId: string): Observable<{ recibeNombre: string | null; firma: string | null }> { return this.post('entregas/firma', { entregaId }); }
   coordinadores(): Observable<CoordinadorDotacionApi[]> { return this.post('coordinadores/list'); }
+  cambiarTallas(entregaId: string, items: Array<{ itemId: string; tallas: TallaEntregadaApi[] }>): Observable<unknown> { return this.post('entregas/tallas', { entregaId, items }); }
   cambiarFecha(entregaId: string, fecha: string): Observable<unknown> { return this.post('entregas/fecha', { entregaId, fecha }); }
   anularEntrega(entregaId: string, motivo: string, programarSiguiente: boolean): Observable<SiguienteDotacionApi> { return this.post('entregas/anular', { entregaId, motivo, programarSiguiente }); }
   omitirEntrega(entregaId: string, motivo: string, noRepetir: boolean): Observable<SiguienteDotacionApi> { return this.post('entregas/omitir', { entregaId, motivo, noRepetir }); }
