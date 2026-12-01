@@ -1,6 +1,6 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { Observable } from 'rxjs';
+import { EMPTY, Observable, expand, map, reduce } from 'rxjs';
 import { apiUrl } from '../config/env';
 
 export interface CategoriaDotacionApi { id: string; nombre: string; activa: boolean; productos: number }
@@ -96,6 +96,16 @@ export class DotacionesService {
 
   private post<T>(ruta: string, cuerpo: object = {}): Observable<T> {
     return this.http.post<T>(apiUrl(`/dotaciones/${ruta}`), cuerpo);
+  }
+
+  /** TODAS las agencias que puede ver el usuario: el listado simple se corta en 100, así que se recorren sus páginas. */
+  agencias(): Observable<Array<{ id: string; nombre: string }>> {
+    const pagina = (page: number) => this.http.post<{ items: Array<{ value: string; label: string }>; page: number; hasNextPage: boolean }>(apiUrl('/agencias/opciones'), { page, pageSize: 100 });
+    return pagina(1).pipe(
+      expand((r) => (r.hasNextPage ? pagina(r.page + 1) : EMPTY)),
+      reduce((todas, r) => todas.concat(r.items.map((i) => ({ id: i.value, nombre: i.label }))), [] as Array<{ id: string; nombre: string }>),
+      map((todas) => todas.sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'))),
+    );
   }
 
   categorias(): Observable<CategoriaDotacionApi[]> { return this.post('categorias/list'); }

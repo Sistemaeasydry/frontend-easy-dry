@@ -8,7 +8,6 @@ import { ToastService } from '../../shared/services/toast.service';
 import { ModalComponent } from '../../shared/components/modal/modal.component';
 import { AuthService } from '../../core/services/auth.service';
 import { RolService } from '../../core/services/rol.service';
-import { AgenciaService } from '../../core/services/agencia.service';
 import {
   CategoriaDotacionApi,
   CoordinadorDotacionApi,
@@ -395,9 +394,10 @@ type ItemEntrega = EntregaDotacionApi['items'][number];
             }
             @if (modalPlan.alcance === 'AGENCIAS') {
               <fieldset>
-                <legend class="field-label">Agencias que reciben el plan</legend>
+                <legend class="field-label">Agencias que reciben el plan · {{ modalPlan.agenciasIds.length }} elegidas</legend>
+                <input name="buscarAgencia" class="field mb-2" [(ngModel)]="buscarAgencia" placeholder="Buscar agencia…" autocomplete="off" aria-label="Buscar agencia">
                 <div class="max-h-44 overflow-y-auto rounded-xl border border-slate-200 p-2 space-y-1">
-                  @for (a of agencias; track a.id) {
+                  @for (a of agenciasVisibles(); track a.id) {
                     <label class="flex items-center gap-2 text-sm"><input type="checkbox" [checked]="modalPlan.agenciasIds.includes(a.id)" (change)="alternar(modalPlan.agenciasIds, a.id)"> {{ a.nombre }}</label>
                   }
                 </div>
@@ -560,7 +560,6 @@ export class RrhhDotacionesComponent implements OnInit {
   private readonly toast = inject(ToastService);
   private readonly confirmar = inject(ConfirmarService);
   private readonly rolesApi = inject(RolService);
-  private readonly agenciasApi = inject(AgenciaService);
 
   readonly etiqueta = ETIQUETA_ESTADO;
   readonly maxFotos = MAX_FOTOS;
@@ -587,6 +586,7 @@ export class RrhhDotacionesComponent implements OnInit {
   coordinadores: CoordinadorDotacionApi[] = [];
   firmaDetalle: string | null = null;
   agencias: Array<{ id: string; nombre: string }> = [];
+  buscarAgencia = '';
 
   modalCategoria: { id?: string; nombre: string; activa: boolean } | null = null;
   /** `repartir`: se están activando las tallas en un producto con stock, que hay que distribuir. */
@@ -676,7 +676,7 @@ export class RrhhDotacionesComponent implements OnInit {
     this.rolesApi.getRoles().subscribe((roles) => {
       this.rolesElegibles = roles.filter((r) => !ROLES_SIN_DOTACION.includes((r.codigo || '').toUpperCase())).map((r) => ({ codigo: r.codigo, nombre: r.nombre }));
     });
-    this.agenciasApi.getAgencias().subscribe((l) => (this.agencias = l.map((a) => ({ id: String(a.id), nombre: a.nombre }))));
+    this.api.agencias().subscribe({ next: (l) => (this.agencias = l), error: (e) => this.toast.error('No se pudieron cargar las agencias', mensajeDe(e, 'Inténtalo de nuevo.')) });
   }
 
   private cargarCoordinadores(): void {
@@ -780,6 +780,7 @@ export class RrhhDotacionesComponent implements OnInit {
   // ───────────────────────── Planes ─────────────────────────
 
   abrirPlan(p?: PlanDotacionApi): void {
+    this.buscarAgencia = '';
     this.modalPlan = p
       ? { id: p.id, nombre: p.nombre, tipo: p.tipo, cadaMeses: p.cadaMeses ?? 6, alcance: p.roles.length ? 'ROLES' : p.agenciasIds.length ? 'AGENCIAS' : 'TODOS', roles: [...p.roles], agenciasIds: [...p.agenciasIds], items: p.items.map((i) => ({ productoId: i.productoId, cantidad: i.cantidad })) }
       : { nombre: '', tipo: 'FIJO', cadaMeses: 6, alcance: 'ROLES', roles: [], agenciasIds: [], items: [{ productoId: '', cantidad: 1 }] };
@@ -787,6 +788,11 @@ export class RrhhDotacionesComponent implements OnInit {
 
   agregarFila(): void { this.modalPlan?.items.push({ productoId: '', cantidad: 1 }); }
   quitarFila(i: number): void { if (this.modalPlan && this.modalPlan.items.length > 1) this.modalPlan.items.splice(i, 1); }
+
+  agenciasVisibles(): Array<{ id: string; nombre: string }> {
+    const texto = this.buscarAgencia.trim().toLowerCase();
+    return texto ? this.agencias.filter((a) => a.nombre.toLowerCase().includes(texto)) : this.agencias;
+  }
 
   alternar(lista: string[], valor: string): void {
     const i = lista.indexOf(valor);
