@@ -34,6 +34,10 @@ export interface TareaApi {
   canceladaEn: string | null;
   motivoCancelacion: string | null;
   origen: { informeId: string; numero: string | null } | null;
+  /** La reasignó o la tuvo y ahora es de otra persona: la ve «Reasignada», solo para consulta. */
+  reasignadaPorMi: boolean;
+  /** Quien mira puede pasarla a otra persona ahora (el servidor aplica las reglas de las tareas de informe). */
+  puedeReasignar: boolean;
   adjuntos: AdjuntoTareaApi[];
   historial: Array<{ id: string; accion: string; actor: string; detalle: string | null; fecha: string }>;
 }
@@ -317,8 +321,9 @@ export class RrhhService {
     return this.post('tareas/sin-responsable');
   }
 
-  asignables(): Observable<PersonaAsignable[]> {
-    return this.post('tareas/asignables');
+  /** Con `tareaId`, la lista de destinos para reasignar esa tarea (sin quien creó el informe). */
+  asignables(tareaId?: string): Observable<PersonaAsignable[]> {
+    return this.post('tareas/asignables', tareaId ? { tareaId } : {});
   }
 
   detalleTarea(id: string): Observable<TareaApi> {
@@ -341,7 +346,7 @@ export class RrhhService {
     return this.post('tareas/cancelar', { id, motivo });
   }
 
-  reasignarTarea(id: string, asignadoAId: string): Observable<TareaApi> {
-    return this.post('tareas/reasignar', { id, asignadoAId });
+  reasignarTarea(id: string, asignadoAId: string, motivo?: string): Observable<TareaApi> {
+    return this.post('tareas/reasignar', { id, asignadoAId, motivo });
   }
 }

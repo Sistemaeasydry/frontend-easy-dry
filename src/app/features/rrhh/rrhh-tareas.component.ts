@@ -21,7 +21,8 @@ const mensajeDe = (e: unknown, defecto: string): string => {
 
 /**
  * RRHH · Tareas del personal. «Mis tareas» (quien las recibe): ve las suyas y las completa con una respuesta y evidencias.
- * «Tareas asignadas» (quien asigna): asigna a personas de su alcance, y revisa, devuelve, cancela o reasigna las que asignó.
+ * «Tareas asignadas» (quien asigna): asigna a personas de su alcance, y revisa, devuelve, cancela o reasigna las que asignó. La ven todos: quien reasignó
+ * o tuvo una tarea de informe y la pasó a otra persona la sigue viendo ahí como «Reasignada».
  * «Todas las tareas» (solo ADMIN y SUPER_ADMIN): consulta las de cualquier persona, sin acciones.
  * Los avisos llegan por la campana del encabezado.
  */
@@ -40,17 +41,18 @@ const mensajeDe = (e: unknown, defecto: string): string => {
           <p class="text-slate-500 text-xs mt-1 max-w-2xl">
             @if (pestana === 'mias') { Las tareas que te asignaron. Complétalas con una respuesta y al menos una evidencia: quien te la asignó la revisa. }
             @else if (pestana === 'todas') { Las tareas de todo el personal, para consulta. Revisarlas, cancelarlas o reasignarlas le corresponde a quien las asignó. }
-            @else { Asigna tareas a las personas de tu alcance con título, descripción y archivos. Cuando las completan, tú las revisas. }
+            @else if (verAsignadas) { Asigna tareas a las personas de tu alcance con título, descripción y archivos. Cuando las completan, tú las revisas. Aquí también ves las que pasaste a otra persona. }
+            @else { Las tareas que pasaste a otra persona. Las sigues viendo para saber cómo avanzan; la revisa quien creó el informe. }
           </p>
         </div>
-        @if (pestana === 'asignadas' && puede('rrhh-tareas.asignadas.crear')) {
+        @if (pestana === 'asignadas' && verAsignadas && puede('rrhh-tareas.asignadas.crear')) {
           <button type="button" class="btn btn-cta w-full sm:w-auto" (click)="abrirNueva()">
             <i-lucide name="plus" class="w-4 h-4" aria-hidden="true"></i-lucide> Nueva tarea
           </button>
         }
       </div>
 
-      @if ((verMias && verAsignadas) || verTodas) {
+      @if (verMias || verTodas) {
         <div class="flex gap-1 border-b border-slate-200" role="tablist" aria-label="Tareas">
           @if (verMias) {
           <button type="button" role="tab" [attr.aria-selected]="pestana === 'mias'" class="px-4 min-h-11 text-sm font-bold border-b-2 -mb-px transition-colors" [ngClass]="pestana === 'mias' ? 'border-easydry-blue text-easydry-blue' : 'border-transparent text-slate-500 hover:text-slate-800'" (click)="cambiarPestana('mias')">Mis tareas</button>
@@ -133,6 +135,7 @@ const mensajeDe = (e: unknown, defecto: string): string => {
               <div class="flex flex-wrap items-center gap-1.5">
                 <span class="badge border" [ngClass]="claseEstado(t.estado)">{{ nombreEstado(t.estado) }}</span>
                 @if (t.vencida) { <span class="badge badge-critical">Vencida</span> }
+                @if (t.reasignadaPorMi) { <span class="badge bg-violet-100 text-violet-800">Reasignada a {{ t.asignadoA.nombre }}</span> }
               </div>
             </div>
             @if (t.origen) {
@@ -153,7 +156,7 @@ const mensajeDe = (e: unknown, defecto: string): string => {
                 <button type="button" class="btn btn-primary btn-sm" (click)="aprobar(t)"><i-lucide name="check-check" class="w-3.5 h-3.5" aria-hidden="true"></i-lucide> Aprobar</button>
                 <button type="button" class="btn btn-secondary btn-sm" (click)="abrirDevolver(t)"><i-lucide name="rotate-ccw" class="w-3.5 h-3.5" aria-hidden="true"></i-lucide> Devolver</button>
               }
-              @if (pestana === 'asignadas' && t.estado === 'PENDIENTE' && puedeGestionar(t) && !t.asignadoA.activo && puede('rrhh-tareas.asignadas.reasignar')) {
+              @if (pestana !== 'todas' && mostrarReasignar(t) && (!!t.origen || !t.asignadoA.activo)) {
                 <button type="button" class="btn btn-primary btn-sm" (click)="abrirReasignar(t)"><i-lucide name="user-cog" class="w-3.5 h-3.5" aria-hidden="true"></i-lucide> Reasignar</button>
               }
             </div>
@@ -257,13 +260,21 @@ const mensajeDe = (e: unknown, defecto: string): string => {
       <!-- Reasignar -->
       <app-modal [isOpen]="!!reasignando" title="Reasignar tarea" icon="user-cog" size="md" (close)="reasignando = null">
         <form class="space-y-4" (ngSubmit)="reasignar()" autocomplete="off">
-          <p class="text-xs text-slate-600">«{{ reasignando?.titulo }}» pasa a otra persona y ambas reciben el aviso.</p>
+          <p class="text-xs text-slate-600">«{{ reasignando?.titulo }}» pasa a otra persona. Se le avisa a ella@if (reasignando && !puedeGestionar(reasignando)) { y a quien creó el informe }.</p>
+          @if (reasignando?.origen && reasignando && !puedeGestionar(reasignando)) {
+            <p class="text-[11px] text-violet-900 bg-violet-50 border border-violet-200 rounded-lg p-2">Quien la reciba ya no podrá pasarla a otra persona. Si te equivocas, puedes cambiarla mientras no esté Completada.</p>
+          }
           <div>
             <label class="field-label" for="re-op">Nuevo responsable *</label>
             <select id="re-op" name="nuevo" class="field" [(ngModel)]="nuevoResponsable">
               <option value="">Selecciona a una persona…</option>
-              @for (p of personas; track p.id) { <option [value]="p.id">{{ p.nombre }} · {{ p.rol }}@if (p.agencia) { · {{ p.agencia }} }</option> }
+              @for (p of destinos; track p.id) { <option [value]="p.id">{{ p.nombre }} · {{ p.rol }}@if (p.agencia) { · {{ p.agencia }} }</option> }
             </select>
+          </div>
+          <div>
+            <label class="field-label" for="re-mot">Motivo @if (motivoObligatorio) { * }</label>
+            <textarea id="re-mot" name="motivo" class="field" rows="3" maxlength="500" [(ngModel)]="motivoReasignar" placeholder="Por qué la pasas a otra persona"></textarea>
+            @if (errorReasignar) { <p class="text-xs font-semibold text-rose-600 mt-1" role="alert">{{ errorReasignar }}</p> }
           </div>
           <div class="flex flex-col-reverse sm:flex-row sm:justify-end gap-2">
             <button type="button" class="btn btn-secondary" (click)="reasignando = null">Volver</button>
@@ -318,12 +329,12 @@ const mensajeDe = (e: unknown, defecto: string): string => {
               </ol>
             </section>
 
-            @if (pestana === 'asignadas' && detalle.estado === 'PENDIENTE' && puedeGestionar(detalle)) {
+            @if (pestana !== 'todas' && detalle.estado === 'PENDIENTE' && (mostrarReasignar(detalle) || (pestana === 'asignadas' && puedeGestionar(detalle) && puede('rrhh-tareas.asignadas.cancelar')))) {
               <div class="flex flex-wrap gap-2 justify-end">
-                @if (puede('rrhh-tareas.asignadas.reasignar')) {
+                @if (mostrarReasignar(detalle)) {
                   <button type="button" class="btn btn-secondary btn-sm" (click)="abrirReasignar(detalle)"><i-lucide name="user-cog" class="w-3.5 h-3.5" aria-hidden="true"></i-lucide> Reasignar</button>
                 }
-                @if (puede('rrhh-tareas.asignadas.cancelar')) {
+                @if (pestana === 'asignadas' && puedeGestionar(detalle) && puede('rrhh-tareas.asignadas.cancelar')) {
                   <button type="button" class="btn btn-danger btn-sm" (click)="abrirCancelar(detalle)"><i-lucide name="ban" class="w-3.5 h-3.5" aria-hidden="true"></i-lucide> Cancelar tarea</button>
                 }
               </div>
@@ -346,6 +357,7 @@ export class RrhhTareasComponent implements OnInit {
 
   verMias = false;
   verAsignadas = false;
+  verListaAsignadas = false;
   verTodas = false;
   pestana: Pestana = 'asignadas';
   cargando = false;
@@ -375,6 +387,10 @@ export class RrhhTareasComponent implements OnInit {
   motivoCancelar = '';
   reasignando: TareaApi | null = null;
   nuevoResponsable = '';
+  motivoReasignar = '';
+  errorReasignar = '';
+  /** Destinos posibles para la tarea que se reasigna. */
+  destinos: PersonaAsignable[] = [];
   detalle: TareaApi | null = null;
 
   puede(codigo: string): boolean { return this.auth.puede(codigo); }
@@ -383,6 +399,8 @@ export class RrhhTareasComponent implements OnInit {
     const esAdmin = this.puede('funcion.administrador');
     this.verMias = this.puede('rrhh.tareas.propias');
     this.verAsignadas = this.puede('rrhh.tareas.asignar');
+    // «Tareas asignadas» la ven todos: quien reasignó una tarea de informe la sigue viendo ahí.
+    this.verListaAsignadas = this.verAsignadas || this.verMias;
     this.verTodas = esAdmin && this.verAsignadas;
     // Un administrador sobre todo asigna y revisa: abre en «asignadas».
     this.pestana = this.verMias && !(esAdmin && this.verAsignadas) ? 'mias' : 'asignadas';
@@ -397,6 +415,7 @@ export class RrhhTareasComponent implements OnInit {
         const yo = this.auth.currentUserValue?.id;
         if (this.verMias && t.asignadoA.id === yo) this.pestana = 'mias';
         else if (this.verTodas && t.asignadoPor.id !== yo) this.pestana = 'todas';
+        else if (t.reasignadaPorMi) this.pestana = 'asignadas';
         else this.pestana = this.verAsignadas ? 'asignadas' : 'mias';
         this.detalle = t;
       },
@@ -417,9 +436,9 @@ export class RrhhTareasComponent implements OnInit {
     let pendientes = 0;
     const listo = () => { if (--pendientes <= 0) this.cargando = false; };
     if (this.verMias) { pendientes++; this.api.misTareas().subscribe({ next: (t) => { this.mias = t; listo(); }, error: listo }); }
+    if (this.verListaAsignadas) { pendientes++; this.api.tareasAsignadas().subscribe({ next: (t) => { this.asignadas = t; listo(); }, error: listo }); }
     if (this.verAsignadas) {
-      pendientes += 3;
-      this.api.tareasAsignadas().subscribe({ next: (t) => { this.asignadas = t; listo(); }, error: listo });
+      pendientes += 2;
       this.api.sinResponsable().subscribe({ next: (t) => { this.sinResponsable = t; listo(); }, error: listo });
       this.api.asignables().subscribe({ next: (p) => { this.personas = p; listo(); }, error: listo });
     }
@@ -481,6 +500,17 @@ export class RrhhTareasComponent implements OnInit {
   /** Solo quien asignó la tarea. */
   puedeGestionar(t: TareaApi): boolean {
     return t.asignadoPor.id === this.auth.currentUserValue?.id;
+  }
+
+  /** ¿Se muestra «Reasignar»? Quien asignó, con su casilla; el responsable de una tarea de informe, con la suya (el servidor decide cuándo toca). */
+  mostrarReasignar(t: TareaApi): boolean {
+    if (t.estado !== 'PENDIENTE' || !t.puedeReasignar) return false;
+    return this.puedeGestionar(t) ? this.puede('rrhh-tareas.asignadas.reasignar') : this.puede('rrhh-tareas.mis.reasignar');
+  }
+
+  /** El motivo es obligatorio cuando reasigna el responsable de una tarea de informe. */
+  get motivoObligatorio(): boolean {
+    return !!this.reasignando?.origen && !this.puedeGestionar(this.reasignando);
   }
 
   /** Motivo de la última devolución, si la tarea fue devuelta. */
@@ -591,15 +621,24 @@ export class RrhhTareasComponent implements OnInit {
     });
   }
 
-  abrirReasignar(t: TareaApi): void { this.reasignando = t; this.nuevoResponsable = ''; }
+  abrirReasignar(t: TareaApi): void {
+    this.reasignando = t;
+    this.nuevoResponsable = '';
+    this.motivoReasignar = '';
+    this.errorReasignar = '';
+    this.destinos = [];
+    this.api.asignables(t.id).subscribe({ next: (p) => { if (this.reasignando?.id === t.id) this.destinos = p; } });
+  }
 
   reasignar(): void {
     const t = this.reasignando;
     if (!t || !this.nuevoResponsable) return;
+    const motivo = this.motivoReasignar.trim();
+    if (this.motivoObligatorio && !motivo) { this.errorReasignar = 'Escribe el motivo para pasarla a otra persona.'; return; }
     this.enviando = true;
-    this.api.reasignarTarea(t.id, this.nuevoResponsable).subscribe({
-      next: (r) => { this.enviando = false; this.reasignando = null; this.actualizar(r); this.toast.success('Tarea reasignada', `Ahora es de ${r.asignadoA.nombre}.`); },
-      error: () => { this.enviando = false; },
+    this.api.reasignarTarea(t.id, this.nuevoResponsable, motivo || undefined).subscribe({
+      next: (r) => { this.enviando = false; this.reasignando = null; this.actualizar(r); this.cargar(); this.toast.success('Tarea reasignada', `Ahora es de ${r.asignadoA.nombre}.`); },
+      error: (e) => { this.enviando = false; this.errorReasignar = mensajeDe(e, 'No se pudo reasignar la tarea.'); },
     });
   }
 }
