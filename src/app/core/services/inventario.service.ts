@@ -57,6 +57,24 @@ export interface ResumenAlertas {
 }
 
 /** Consulta de los insumos de una bodega (estado: Óptimo, Bajo, Crítico, Agotado, No necesario). */
+/** Una persona del personal de bodega: coordinador o asistente. */
+export interface PersonaBodega {
+  id: string;
+  nombre: string;
+  rol: string;
+  esCoordinador: boolean;
+  bodegaId: string | null;
+  bodegaNombre: string | null;
+}
+
+export interface PersonalBodega {
+  bodegaId: string;
+  coordinadores: PersonaBodega[];
+  asistentes: PersonaBodega[];
+  candidatosCoordinador: PersonaBodega[];
+  candidatosAsistente: PersonaBodega[];
+}
+
 export interface ConsultaInsumosBodega extends Partial<ConsultaTabla> {
   bodegaId?: string;
   estado?: string;
@@ -258,6 +276,15 @@ export class InventarioService {
     return this.http.post<any>(apiUrl('/inventario/bodegas/update'), dto).pipe(
       tap(() => this.cargarBodegasDesdeBackend())
     );
+  }
+
+  /** Coordinadores y asistentes de una bodega (la central incluida) y a quién se puede agregar. */
+  public getPersonalBodega(bodegaId: string): Observable<PersonalBodega> {
+    return this.http.post<PersonalBodega>(apiUrl('/inventario/bodegas/personal'), { bodegaId });
+  }
+
+  public asignarPersonalBodega(dto: { bodegaId: string; usuarioId: string; accion: 'ASIGNAR' | 'QUITAR' }): Observable<PersonalBodega> {
+    return this.http.post<PersonalBodega>(apiUrl('/inventario/bodegas/asignar-personal'), dto);
   }
 
   public toggleActivaBodega(id: string): Observable<any> {

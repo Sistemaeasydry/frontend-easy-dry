@@ -879,20 +879,20 @@ const COLUMNAS_ROLES: TableColumn[] = [
               <div>
                 <div class="flex items-center justify-between mb-1">
                   <label class="block text-xs font-bold text-slate-700 uppercase">
-                    Bodega regional <span class="text-amber-500">*</span>
+                    Bodega <span class="text-amber-500">*</span>
                   </label>
                   <span class="text-xs text-amber-700 font-bold bg-amber-50 px-2 py-0.5 rounded-md border border-amber-200">
                     Obligatoria
                   </span>
                 </div>
                 <select [(ngModel)]="usuarioForm.bodegaId" name="bodegaAsistente" (ngModelChange)="onBodegaAsistenteChange($event)" class="w-full p-2.5 border rounded-xl text-sm font-semibold border-amber-300 focus:border-amber-500 focus:ring-2 focus:ring-amber-200" required>
-                  <option value="">Seleccione una bodega regional...</option>
+                  <option value="">Seleccione una bodega...</option>
                   @for (b of bodegasRegionales; track b.id) {
                     <option [value]="b.id">{{ b.nombre }}{{ b.region ? ' · ' + b.region : '' }}</option>
                   }
                 </select>
                 <p class="text-xs text-slate-500 mt-1">
-                  El Asistente despacha solo a agencias de la región de su bodega asignada.
+                  El Asistente de una bodega regional despacha solo a agencias de su región; el de la Bodega Central, a todo el país.
                 </p>
               </div>
             </div>
@@ -1761,10 +1761,9 @@ export class UsuariosComponent implements OnInit, OnDestroy {
   regionesDisponibles: RegionOperativa[] = [];
   serviciosEspecialesCatalogo: CatalogoServicio[] = [];
 
+  /** Bodegas donde puede estar un asistente: las regionales y también la central. */
   get bodegasRegionales(): BodegaInventario[] {
-    return (this.bodegasDisponibles || []).filter(b =>
-      !b.esCentral && (b.tipo !== 'CENTRAL')
-    );
+    return (this.bodegasDisponibles || []).filter(b => b.activa !== false);
   }
 
   /** Funciones del rol de la lista cargada al que corresponde ese nombre o código (un rol personalizado trae las suyas). */

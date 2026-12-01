@@ -39,7 +39,7 @@ import { DataTableCellDirective, DataTableComponent, TableColumn } from '../../s
 import { BUSQUEDA_DEBOUNCE_MS, BUSQUEDA_MIN_CARACTERES, PAGE_SIZE_INFINITO, PAGE_SIZE_TABLA } from '../../core/config/paginacion';
 import { ConsultaTabla, OrdenDir } from '../../core/models/paginacion.model';
 import { TablaServidor } from '../../core/utils/tabla-servidor';
-import { ConsultaFichas, MetaBodega, ResumenAlertas } from '../../core/services/inventario.service';
+import { ConsultaFichas, MetaBodega, PersonalBodega, ResumenAlertas } from '../../core/services/inventario.service';
 import { ListaInfinita } from '../../core/utils/lista-infinita';
 import { InfiniteScrollComponent } from '../../shared/components/infinite-scroll/infinite-scroll.component';
 import { StockUbicacionInsumosComponent } from './stock-ubicacion-insumos/stock-ubicacion-insumos.component';
@@ -3647,7 +3647,7 @@ import { nombreCompleto } from '../../core/utils/nombre-persona';
 
       <app-modal size="md"
         [isOpen]="modalBodegaOpen"
-        [title]="editandoBodega ? 'Editar Bodega Regional' : 'Registrar Nueva Bodega Regional'"
+        [title]="editandoBodega ? (editandoBodega.esCentral || editandoBodega.tipo === 'CENTRAL' ? 'Editar Bodega Central' : 'Editar Bodega Regional') : 'Registrar Nueva Bodega Regional'"
         icon="warehouse"
         (close)="modalBodegaOpen = false">
         <form (ngSubmit)="guardarBodega()" class="space-y-4">
@@ -3696,7 +3696,7 @@ import { nombreCompleto } from '../../core/utils/nombre-persona';
                 </option>
               </select>
               <p class="text-xs text-slate-500 mt-1">
-                Obligatoria para REGIONAL; opcional para CENTRAL.
+                Obligatoria para REGIONAL. La Central está en Sierra.
               </p>
             </div>
           </div>
@@ -3757,6 +3757,51 @@ import { nombreCompleto } from '../../core/utils/nombre-persona';
                 Margen sobre el mínimo para alerta preventiva.
               </p>
           </div>
+
+          <!-- Personal de la bodega: coordinadores y asistentes (también en la bodega central). Solo con la bodega ya creada. -->
+          @if (editandoBodega && puedeGestionarBodegas) {
+            <section class="rounded-xl border border-slate-200 bg-slate-50/60 p-3 space-y-3" aria-labelledby="inv-personal-titulo">
+              <h3 id="inv-personal-titulo" class="text-xs font-extrabold text-slate-800 uppercase">Personal de la bodega</h3>
+              @if (!personalBodega) {
+                <p class="text-xs text-slate-500">Cargando personal…</p>
+              } @else {
+                <div>
+                  <p class="text-xs font-bold text-slate-700 mb-1">Coordinadores</p>
+                  @for (p of personalBodega.coordinadores; track p.id) {
+                    <div class="flex items-center justify-between gap-2 py-1 text-sm">
+                      <span class="font-semibold text-slate-800">{{ p.nombre }}</span>
+                      <button type="button" class="text-xs font-bold text-rose-600 hover:underline disabled:opacity-50" [disabled]="asignandoPersonal" (click)="cambiarPersonal(p.id, 'QUITAR')">Quitar</button>
+                    </div>
+                  } @empty {
+                    <p class="text-xs text-slate-500">Sin coordinador asignado.</p>
+                  }
+                  <div class="flex items-center gap-2 mt-1.5">
+                    <select class="flex-1 p-2 rounded-lg border border-slate-200 text-xs font-semibold bg-white" [(ngModel)]="nuevoCoordinadorId" name="nuevoCoordinadorBodega" aria-label="Agregar coordinador">
+                      <option value="">Agregar coordinador…</option>
+                      @for (c of personalBodega.candidatosCoordinador; track c.id) { <option [value]="c.id">{{ c.nombre }}{{ c.bodegaNombre ? ' · ahora en ' + c.bodegaNombre : '' }}</option> }
+                    </select>
+                    <button type="button" class="px-3 py-2 rounded-lg bg-easydry-blue text-white text-xs font-extrabold disabled:opacity-50" [disabled]="!nuevoCoordinadorId || asignandoPersonal" (click)="cambiarPersonal(nuevoCoordinadorId, 'ASIGNAR')">Agregar</button>
+                  </div>
+                </div>
+                <div>
+                  <p class="text-xs font-bold text-slate-700 mb-1">Asistentes de bodega</p>
+                  @for (p of personalBodega.asistentes; track p.id) {
+                    <div class="py-1 text-sm font-semibold text-slate-800">{{ p.nombre }}</div>
+                  } @empty {
+                    <p class="text-xs text-slate-500">Sin asistentes asignados.</p>
+                  }
+                  <div class="flex items-center gap-2 mt-1.5">
+                    <select class="flex-1 p-2 rounded-lg border border-slate-200 text-xs font-semibold bg-white" [(ngModel)]="nuevoAsistenteId" name="nuevoAsistenteBodega" aria-label="Agregar asistente">
+                      <option value="">Agregar asistente…</option>
+                      @for (c of personalBodega.candidatosAsistente; track c.id) { <option [value]="c.id">{{ c.nombre }}{{ c.bodegaNombre ? ' · ahora en ' + c.bodegaNombre : '' }}</option> }
+                    </select>
+                    <button type="button" class="px-3 py-2 rounded-lg bg-easydry-blue text-white text-xs font-extrabold disabled:opacity-50" [disabled]="!nuevoAsistenteId || asignandoPersonal" (click)="cambiarPersonal(nuevoAsistenteId, 'ASIGNAR')">Agregar</button>
+                  </div>
+                  <p class="text-[11px] text-slate-500 mt-1">Un asistente pertenece siempre a una bodega: para sacarlo de esta, agrégalo a otra.</p>
+                </div>
+              }
+            </section>
+          }
 
           <!-- RRHH: ubicación y radio de timbrada de la bodega. Solo con la bodega ya creada y para quien configura ubicaciones. -->
           @if (editandoBodega && puedeConfigurarUbicacionBodega) {
@@ -5732,8 +5777,45 @@ export class InventarioComponent implements OnInit, OnDestroy {
     this.modalBodegaOpen = true;
   }
 
+  /** Coordinadores y asistentes de la bodega abierta en el formulario. */
+  personalBodega: PersonalBodega | null = null;
+  asignandoPersonal = false;
+  nuevoCoordinadorId = '';
+  nuevoAsistenteId = '';
+
+  private cargarPersonalBodega(bodegaId: string): void {
+    this.personalBodega = null;
+    this.nuevoCoordinadorId = '';
+    this.nuevoAsistenteId = '';
+    if (!this.puedeGestionarBodegas) return;
+    this.inventarioService.getPersonalBodega(bodegaId).subscribe({
+      next: (p) => { if (this.editandoBodega?.id === bodegaId) this.personalBodega = p; },
+      error: (err) => this.toast.error('No se pudo cargar el personal', err.error?.message || 'Intenta de nuevo.'),
+    });
+  }
+
+  public cambiarPersonal(usuarioId: string, accion: 'ASIGNAR' | 'QUITAR'): void {
+    const bodega = this.editandoBodega;
+    if (!bodega || !usuarioId) return;
+    this.asignandoPersonal = true;
+    this.inventarioService.asignarPersonalBodega({ bodegaId: bodega.id, usuarioId, accion }).subscribe({
+      next: (p) => {
+        this.asignandoPersonal = false;
+        if (this.editandoBodega?.id === bodega.id) this.personalBodega = p;
+        this.nuevoCoordinadorId = '';
+        this.nuevoAsistenteId = '';
+        this.toast.success(accion === 'ASIGNAR' ? 'Personal agregado' : 'Personal quitado', `Se actualizó el personal de ${bodega.nombre}.`);
+      },
+      error: (err) => {
+        this.asignandoPersonal = false;
+        this.toast.error('No se pudo actualizar', err.error?.message || 'Intenta de nuevo.');
+      },
+    });
+  }
+
   public abrirModalEditarBodega(bod: BodegaInventario): void {
     this.editandoBodega = bod;
+    this.cargarPersonalBodega(bod.id);
     this.cargarRegiones();
     const regMatch = this.regionesDisponibles.find(
       (r) => r.id === bod.regionId || r.nombre.toLowerCase() === (bod.region || '').toLowerCase()
@@ -5810,6 +5892,7 @@ export class InventarioComponent implements OnInit, OnDestroy {
             if (res?.id && this.puedeConfigurarUbicacionBodega) {
               // Se deja el formulario abierto en modo edición para configurar enseguida la ubicación de la bodega recién creada.
               this.editandoBodega = res as BodegaInventario;
+              this.cargarPersonalBodega(res.id);
               this.toast.info('Configura la ubicación', 'Usa «Configurar ubicación» para validar las timbradas del personal de esta bodega, o cierra el formulario.');
             } else {
               this.modalBodegaOpen = false;
