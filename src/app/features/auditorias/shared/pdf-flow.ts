@@ -9,28 +9,80 @@ export const GRIS: [number, number, number] = [100, 116, 139];
 
 export interface ImagenCargada { dataUrl: string; formato: 'PNG' | 'JPEG'; ancho: number; alto: number }
 
-/** Descarga una imagen (también las privadas, con URL firmada) y la deja lista para incrustar en el PDF. */
-export async function cargarImagen(origen: string, storage?: StorageUploadService): Promise<ImagenCargada | null> {
+/** Lado mayor, en píxeles, de las fotos que se meten en un PDF: de sobra para el recuadro impreso y sin archivos enormes. */
+const LADO_MAXIMO_FOTO = 1200;
+
+const leerComoDataUrl = (blob: Blob): Promise<string> =>
+  new Promise<string>((ok, mal) => {
+    const lector = new FileReader();
+    lector.onload = () => ok(String(lector.result));
+    lector.onerror = () => mal(lector.error);
+    lector.readAsDataURL(blob);
+  });
+
+const abrirImagen = (dataUrl: string): Promise<HTMLImageElement> =>
+  new Promise<HTMLImageElement>((ok, mal) => {
+    const img = new Image();
+    img.onload = () => ok(img);
+    img.onerror = () => mal(new Error('imagen no válida'));
+    img.src = dataUrl;
+  });
+
+/** Vuelve a dibujar la imagen como JPEG reducido: sirve para cualquier formato que abra el navegador (WEBP incluido). */
+function comoJpeg(img: HTMLImageElement): ImagenCargada {
+  const escala = Math.min(1, LADO_MAXIMO_FOTO / Math.max(img.naturalWidth, img.naturalHeight));
+  const lienzo = document.createElement('canvas');
+  lienzo.width = Math.max(1, Math.round(img.naturalWidth * escala));
+  lienzo.height = Math.max(1, Math.round(img.naturalHeight * escala));
+  const ctx = lienzo.getContext('2d')!;
+  // El JPEG no tiene transparencia: sin fondo, lo transparente saldría negro.
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, lienzo.width, lienzo.height);
+  ctx.drawImage(img, 0, 0, lienzo.width, lienzo.height);
+  return { dataUrl: lienzo.toDataURL('image/jpeg', 0.82), formato: 'JPEG', ancho: lienzo.width, alto: lienzo.height };
+}
+
+const seAbre = async (blob: Blob): Promise<boolean> => {
   try {
-    let url = origen;
-    if (storage && !origen.startsWith('data:') && !origen.startsWith('assets/')) url = await storage.resolveMediaUrlStrict(origen);
-    const blob = origen.startsWith('data:') ? await (await fetch(origen)).blob() : await (await fetch(url)).blob();
-    const dataUrl = await new Promise<string>((ok, mal) => {
-      const lector = new FileReader();
-      lector.onload = () => ok(String(lector.result));
-      lector.onerror = () => mal(lector.error);
-      lector.readAsDataURL(blob);
-    });
-    const dim = await new Promise<{ w: number; h: number }>((ok, mal) => {
-      const img = new Image();
-      img.onload = () => ok({ w: img.naturalWidth, h: img.naturalHeight });
-      img.onerror = () => mal(new Error('imagen no válida'));
-      img.src = dataUrl;
-    });
-    return { dataUrl, formato: /image\/png/.test(blob.type) ? 'PNG' : 'JPEG', ancho: dim.w, alto: dim.h };
+    await abrirImagen(await leerComoDataUrl(blob));
+    return true;
   } catch {
+    return false;
+  }
+};
+
+/**
+ * Descarga una imagen y la deja lista para incrustar. Con `storage` es una foto de evidencia (privada), que va como JPEG reducido;
+ * sin él son logos y firmas, que conservan su PNG con transparencia. Si no se puede, devuelve null y avisa por `alFallar`.
+ */
+export async function cargarImagen(origen: string, storage?: StorageUploadService, alFallar?: (motivo: string) => void): Promise<ImagenCargada | null> {
+  try {
+    const esFoto = !!storage && !origen.startsWith('data:') && !origen.startsWith('assets/');
+    const blob = esFoto ? await storage.descargarFoto(origen, seAbre) : await (await fetch(origen)).blob();
+    const dataUrl = await leerComoDataUrl(blob);
+    const img = await abrirImagen(dataUrl);
+    if (esFoto || !/image\/(png|jpeg)/.test(blob.type)) return comoJpeg(img);
+    return { dataUrl, formato: blob.type.includes('png') ? 'PNG' : 'JPEG', ancho: img.naturalWidth, alto: img.naturalHeight };
+  } catch (e) {
+    const motivo = e instanceof Error ? e.message : String(e);
+    console.warn('No se pudo incluir una imagen en el PDF:', motivo);
+    alFallar?.(motivo);
     return null;
   }
+}
+
+/** Resultado de exportar: cuántas fotos no entraron y por qué (la primera). */
+export interface ResultadoFotos {
+  fotosFallidas: number;
+  motivo: string;
+}
+
+/** Escribe en el recuadro de una foto que no se pudo incluir por qué no está, para poder diagnosticarlo desde el propio PDF. */
+export function avisoFotoNoDisponible(flow: PdfFlow, x: number, y: number, motivo: string): void {
+  const { doc } = flow;
+  doc.setFont('helvetica', 'italic').setFontSize(7.5).setTextColor(...GRIS).text('Foto no disponible', x + 2, y + 16);
+  const detalle: string[] = doc.splitTextToSize(motivo, 52);
+  doc.setFontSize(5.5).text(detalle.slice(0, 11), x + 2, y + 20);
 }
 
 /**

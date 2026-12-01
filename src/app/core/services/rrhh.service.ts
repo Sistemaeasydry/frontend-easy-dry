@@ -117,7 +117,7 @@ export interface TimbradaApi {
   longitud: number | null;
   precisionM: number | null;
   verificacion: Verificacion;
-  sitio: { tipo: 'AGENCIA' | 'BODEGA'; nombre: string } | null;
+  sitio: { tipo: 'AGENCIA' | 'BODEGA'; nombre: string; direccion?: string | null; latitud?: number | null; longitud?: number | null } | null;
   distanciaM: number | null;
   radioM: number | null;
 }
@@ -129,6 +129,8 @@ export type EstadoDia =
   /** Su rol no está obligado a timbrar: ese día no marcó, o marcó y solo se muestra la hora. */
   | 'NO_OBLIGATORIO' | 'REGISTRADO';
 
+export type Puntualidad = 'A_TIEMPO' | 'MUY_ANTES' | 'ATRASADO';
+
 export interface EvaluacionDiaApi {
   userId: string;
   dia: string;
@@ -137,11 +139,17 @@ export interface EvaluacionDiaApi {
   horario: { entrada: string; salida: string } | null;
   entradaReal: string | null;
   salidaReal: string | null;
+  /** Estado de cada marca frente al horario; null si no hay marca o ese día no se juzga. */
+  puntualidadEntrada: Puntualidad | null;
+  puntualidadSalida: Puntualidad | null;
   /** Minutos respecto a la hora del horario: positivo = después, negativo = antes. */
   minutosEntrada: number | null;
   minutosSalida: number | null;
   horasReales: number | null;
   horasDentroHorario: number | null;
+  minutosDespuesSalida: number | null;
+  /** Horas que marca el horario ese día; null en día libre o sin horario. */
+  horasProgramadas: number | null;
 }
 
 export interface DiaHorario { trabaja: boolean; entrada: string; salida: string }
@@ -297,6 +305,10 @@ export class RrhhService {
 
   tareasAsignadas(filtro: FiltroTareas = {}): Observable<TareaApi[]> {
     return this.post('tareas/asignadas', filtro);
+  }
+
+  todasLasTareas(filtro: FiltroTareas = {}): Observable<TareaApi[]> {
+    return this.post('tareas/todas', filtro);
   }
 
   sinResponsable(): Observable<TareaApi[]> {
