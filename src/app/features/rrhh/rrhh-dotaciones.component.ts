@@ -186,7 +186,7 @@ type ItemEntrega = EntregaDotacionApi['items'][number];
                       </th>
                     </tr>
                   @for (e of g.filas; track e.id) {
-                    <tr class="border-b border-slate-100 align-top" [ngClass]="e.momento === 'ATRASADA' ? 'bg-rose-50/60' : ''">
+                    <tr class="border-b border-slate-100 align-top transition-colors hover:bg-sky-100 focus-within:bg-sky-100" [ngClass]="e.momento === 'ATRASADA' ? 'bg-rose-50/60' : ''">
                       <td class="py-2 pr-3 whitespace-nowrap">{{ e.fechaProgramada }}@if (e.momento === 'ATRASADA') { <p class="text-[11px] font-bold text-rose-700">{{ diasDeAtraso(e) }}</p> }</td>
                       <td class="pr-3"><p class="font-bold text-slate-800">{{ e.persona }}</p>
                         @if (e.modo === 'AGENCIA') { <p class="text-[11px] text-slate-500">Entrega a la agencia completa@if (e.personasCubiertas) { · {{ e.personasCubiertas }} personas }</p> }
@@ -251,7 +251,7 @@ type ItemEntrega = EntregaDotacionApi['items'][number];
                 <thead><tr class="text-left text-xs text-slate-500 border-b border-slate-200"><th class="py-2 pr-3">Producto</th><th class="pr-3">Categoría</th><th class="pr-3 text-right">Stock</th><th class="pr-3">Estado</th><th></th></tr></thead>
                 <tbody>
                   @for (p of productos; track p.id) {
-                    <tr class="border-b border-slate-100">
+                    <tr class="border-b border-slate-100 transition-colors hover:bg-sky-100 focus-within:bg-sky-100">
                       <td class="py-2 pr-3"><p class="font-bold text-slate-800">{{ p.nombre }}</p>@if (p.usaTallas) { <p class="text-[11px] text-slate-500">{{ stockPorTalla(p) }}</p> }</td>
                       <td class="pr-3">{{ p.categoria }}</td>
                       <td class="pr-3 text-right font-extrabold" [ngClass]="p.stock === 0 ? 'text-rose-700' : 'text-slate-900'">{{ p.stock }}@if (p.reservado) { <span class="block text-[11px] font-bold" [ngClass]="p.reservado > p.stock ? 'text-rose-700' : 'text-slate-500'">reservado {{ p.reservado }} · disponible {{ p.stock - p.reservado }}</span> }</td>
