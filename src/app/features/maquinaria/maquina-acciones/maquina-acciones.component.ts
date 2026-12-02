@@ -50,7 +50,7 @@ interface DestinoOpcion {
             <div class="sm:col-span-2"><label for="ma-edi-codigo" class="field-label">Código</label>
               <input id="ma-edi-codigo" type="text" [(ngModel)]="edi.codigoNuevo" name="edi-codigo" class="field font-mono uppercase" maxlength="40" aria-describedby="ma-edi-codigo-ayuda">
               <p id="ma-edi-codigo-ayuda" class="text-[11px] mt-1" [class.text-amber-700]="esCodigoProvisional" [class.text-slate-500]="!esCodigoProvisional">
-                {{ esCodigoProvisional ? 'Este código es provisional (la máquina vino sin código en el Excel): ponle el que tiene en su etiqueta.' : 'Solo se puede cambiar mientras la máquina no tenga fotos, ficha técnica ni evidencias guardadas.' }}
+                {{ esCodigoProvisional ? 'Este código es provisional (la máquina vino sin código en el Excel): ponle el que tiene en su etiqueta.' : 'Se puede corregir en cualquier momento. El cambio queda en el historial de la máquina y sus fotos y evidencias anteriores se conservan.' }}
               </p></div>
             <div><label for="ma-edi-nombre" class="field-label">Nombre</label>
               <input id="ma-edi-nombre" type="text" [(ngModel)]="edi.nombre" name="edi-nombre" class="field"></div>
