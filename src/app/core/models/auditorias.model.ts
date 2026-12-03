@@ -216,9 +216,10 @@ export interface InformeDetalle {
   tipoInspeccion: string;
   asunto: string;
   antecedentes: string;
-  desarrollo: string;
-  actividadesGeneral: string;
-  planesGeneral: string;
+  /** Texto general de informes anteriores: ya no se escribe, solo se muestra si existe. */
+  desarrollo?: string;
+  actividadesGeneral?: string;
+  planesGeneral?: string;
   observacionesJefeTaller: string;
   calificacion: Calificacion | null;
   calificadoPorNombre: string | null;
@@ -254,9 +255,6 @@ export interface GuardarInforme {
   jefeTallerPresente?: boolean;
   asunto?: string;
   antecedentes?: string;
-  desarrollo?: string;
-  actividadesGeneral?: string;
-  planesGeneral?: string;
   observacionesJefeTaller?: string;
   calificacion?: Calificacion;
   novedades?: Novedad[];

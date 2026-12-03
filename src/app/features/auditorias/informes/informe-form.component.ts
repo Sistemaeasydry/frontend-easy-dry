@@ -165,10 +165,6 @@ const aLocal = (iso: string) => {
 
             @case (3) {
               <h2 class="text-lg font-extrabold font-outfit text-slate-900">Desarrollo y novedades encontradas</h2>
-              <div>
-                <label class="field-label" for="f-des">DESARROLLO Y NOVEDADES ENCONTRADAS (descripción general)</label>
-                <textarea id="f-des" class="field" rows="6" [(ngModel)]="form.desarrollo" placeholder="Lo encontrado durante la inspección" [disabled]="!contenidoEditable"></textarea>
-              </div>
               <div class="flex items-center justify-between gap-2">
                 <h3 class="text-sm font-extrabold text-slate-800">Novedades individuales ({{ form.novedades.length }})</h3>
                 @if (contenidoEditable) { <button type="button" class="btn btn-secondary btn-sm" (click)="agregarNovedad()"><i-lucide name="plus" class="w-3.5 h-3.5" aria-hidden="true"></i-lucide> Agregar novedad</button> }
@@ -190,15 +186,11 @@ const aLocal = (iso: string) => {
                     <app-evidencias-fotos [fotos]="n.fotos" (fotosChange)="n.fotos = $event" [agenciaId]="form.agenciaId" tipo="informes" [referenciaId]="detalle?.id" [deshabilitado]="!contenidoEditable"></app-evidencias-fotos></div>
                 </article>
               }
-              @if (!form.novedades.length) { <p class="text-sm text-slate-500">Aún no hay novedades individuales. Son opcionales: puedes describir todo en el texto general.</p> }
+              @if (!form.novedades.length) { <p class="text-sm text-slate-500">Aún no hay novedades. Agrega al menos una con su título y descripción.</p> }
             }
 
             @case (4) {
               <h2 class="text-lg font-extrabold font-outfit text-slate-900">Actividades realizadas en la agencia durante la visita</h2>
-              <div>
-                <label class="field-label" for="f-act">Descripción general</label>
-                <textarea id="f-act" class="field" rows="5" [(ngModel)]="form.actividadesGeneral" [disabled]="!contenidoEditable"></textarea>
-              </div>
               <div class="flex items-center justify-between gap-2">
                 <h3 class="text-sm font-extrabold text-slate-800">Lista de actividades ({{ form.actividades.length }})</h3>
                 @if (contenidoEditable) { <button type="button" class="btn btn-secondary btn-sm" (click)="agregarActividad()"><i-lucide name="plus" class="w-3.5 h-3.5" aria-hidden="true"></i-lucide> Agregar actividad</button> }
@@ -221,10 +213,6 @@ const aLocal = (iso: string) => {
 
             @case (5) {
               <h2 class="text-lg font-extrabold font-outfit text-slate-900">Planes de acción pendientes de otras áreas</h2>
-              <div>
-                <label class="field-label" for="f-pla">Descripción general</label>
-                <textarea id="f-pla" class="field" rows="4" [(ngModel)]="form.planesGeneral" [disabled]="!contenidoEditable"></textarea>
-              </div>
               <div class="flex items-center justify-between gap-2">
                 <h3 class="text-sm font-extrabold text-slate-800">Planes de acción ({{ form.planes.length }})</h3>
                 @if (contenidoEditable) { <button type="button" class="btn btn-secondary btn-sm" (click)="agregarPlan()"><i-lucide name="plus" class="w-3.5 h-3.5" aria-hidden="true"></i-lucide> Agregar plan</button> }
@@ -393,15 +381,15 @@ const aLocal = (iso: string) => {
                 <div class="p-3 border-b border-slate-200"><strong>ASUNTO:</strong> {{ form.asunto || '—' }}</div>
                 <div class="p-3 border-b border-slate-300 whitespace-pre-line"><strong>ANTECEDENTES:</strong> {{ form.antecedentes || '—' }}</div>
                 <div class="bg-[#a9c8ec] px-3 py-1.5 text-center text-xs font-extrabold">DESARROLLO Y NOVEDADES ENCONTRADAS</div>
-                <div class="p-3 whitespace-pre-line">{{ form.desarrollo || '—' }}
+                <div class="p-3 whitespace-pre-line">{{ detalle?.desarrollo }}
                   @for (n of form.novedades; track $index) { <p class="mt-2">• <strong>{{ n.titulo }}</strong> {{ n.descripcion }}</p> @if (n.fotos.length) { <span class="flex flex-wrap gap-2 mt-1 mb-2">@for (foto of n.fotos; track foto) { <img [appThumb]="foto" [appVerMedia]="foto" class="w-28 h-28 object-cover rounded-lg border border-slate-200 cursor-zoom-in" alt="Foto de la novedad"> }</span> } }
                 </div>
                 <div class="bg-[#a9c8ec] px-3 py-1.5 text-center text-xs font-extrabold">ACTIVIDADES REALIZADAS EN LA AGENCIA DURANTE LA VISITA</div>
-                <div class="p-3 whitespace-pre-line">{{ form.actividadesGeneral || '—' }}
+                <div class="p-3 whitespace-pre-line">{{ detalle?.actividadesGeneral }}
                   @for (a of form.actividades; track $index) { <p class="mt-2">• <strong>{{ a.nombre }}</strong> {{ a.descripcion }}</p> @if (a.fotos.length) { <span class="flex flex-wrap gap-2 mt-1 mb-2">@for (foto of a.fotos; track foto) { <img [appThumb]="foto" [appVerMedia]="foto" class="w-28 h-28 object-cover rounded-lg border border-slate-200 cursor-zoom-in" alt="Foto de la actividad"> }</span> } }
                 </div>
                 <div class="bg-[#a9c8ec] px-3 py-1.5 text-center text-xs font-extrabold">PLANES DE ACCIÓN PENDIENTES DE OTRAS ÁREAS</div>
-                <div class="p-3 whitespace-pre-line">{{ form.planesGeneral || '—' }}
+                <div class="p-3 whitespace-pre-line">{{ detalle?.planesGeneral }}
                   @for (p of form.planes; track $index) { <p class="mt-2">• <strong>{{ p.problema }}</strong> → {{ p.accionRequerida || '—' }} ({{ p.fechaCompromiso ? (p.fechaCompromiso | date:'dd/MM/yyyy') : 'sin fecha' }})@if (p.responsableId) { <span class="text-violet-700 font-semibold"> → tarea para {{ nombreResponsable(p.responsableId) }}</span> }</p> @if (p.evidenciaCumplimiento.length) { <span class="flex flex-wrap gap-2 mt-1 mb-2">@for (foto of p.evidenciaCumplimiento; track foto) { <img [appThumb]="foto" [appVerMedia]="foto" class="w-28 h-28 object-cover rounded-lg border border-slate-200 cursor-zoom-in" alt="Evidencia de cumplimiento"> }</span> } }
                 </div>
                 <div class="bg-[#a9c8ec] px-3 py-1.5 text-center text-xs font-extrabold">OBSERVACIONES Y APROBACIÓN</div>
@@ -575,7 +563,7 @@ export class InformeFormComponent implements OnInit {
     if (!this.form.agenciaId) f.push('la agencia');
     if (!this.vistaPara.trim()) f.push('el destinatario (PARA)');
     if (!this.form.asunto.trim()) f.push('el asunto');
-    if (!this.form.desarrollo.trim() && !this.form.novedades.length) f.push('el desarrollo o al menos una novedad');
+    if (!this.form.novedades.length && !this.detalle?.desarrollo?.trim()) f.push('al menos una novedad');
     if (!this.form.calificacion) f.push('la calificación del servicio');
     if (this.requiereSello && !this.selloValidado) f.push('el sello del taller con su contraseña');
     for (const x of this.firmas) {
@@ -599,9 +587,6 @@ export class InformeFormComponent implements OnInit {
       jefeTallerPresente: true,
       asunto: '',
       antecedentes: '',
-      desarrollo: '',
-      actividadesGeneral: '',
-      planesGeneral: '',
       observacionesJefeTaller: '',
       calificacion: null as Calificacion | null,
       novedades: [] as Novedad[],
@@ -647,9 +632,6 @@ export class InformeFormComponent implements OnInit {
       jefeTallerPresente: d.jefeTallerPresente,
       asunto: d.asunto,
       antecedentes: d.antecedentes,
-      desarrollo: d.desarrollo,
-      actividadesGeneral: d.actividadesGeneral,
-      planesGeneral: d.planesGeneral,
       observacionesJefeTaller: d.observacionesJefeTaller,
       calificacion: d.calificacion,
       novedades: d.novedades.map((n) => ({ ...n, fotos: [...n.fotos] })),
@@ -814,10 +796,6 @@ export class InformeFormComponent implements OnInit {
   private payload(): GuardarInforme {
     const f = this.form;
     return {
-    if (EvidenciasFotosComponent.subidasEnCurso > 0) {
-      this.errorGuardado = 'Se están subiendo fotos. Espera a que terminen para guardar.';
-      return false;
-    }
       ...(this.detalle ? { id: this.detalle.id } : {}),
       agenciaId: f.agenciaId,
       destinatarioNombre: this.vistaPara,
@@ -827,9 +805,6 @@ export class InformeFormComponent implements OnInit {
       jefeTallerPresente: f.jefeTallerPresente,
       asunto: f.asunto,
       antecedentes: f.antecedentes,
-      desarrollo: f.desarrollo,
-      actividadesGeneral: f.actividadesGeneral,
-      planesGeneral: f.planesGeneral,
       ...(this.puedeCalificar ? { observacionesJefeTaller: f.observacionesJefeTaller, ...(f.calificacion ? { calificacion: f.calificacion } : {}) } : {}),
       novedades: f.novedades.filter((n) => n.titulo.trim()),
       actividades: f.actividades.filter((a) => a.nombre.trim()),
@@ -839,6 +814,10 @@ export class InformeFormComponent implements OnInit {
 
   async guardar(silencioso = false): Promise<boolean> {
     this.errorGuardado = '';
+    if (EvidenciasFotosComponent.subidasEnCurso > 0) {
+      this.errorGuardado = 'Se están subiendo fotos. Espera a que terminen para guardar.';
+      return false;
+    }
     if (!this.form.agenciaId) {
       this.errorGuardado = 'Elige la agencia inspeccionada para guardar el borrador (paso 1).';
       this.irA(1);

@@ -44,13 +44,13 @@ export async function descargarPdfInforme(i: InformeDetalle, storage: StorageUpl
   const novedades = i.novedades
     .map((n, k) => `${k + 1}. ${n.titulo} [${nombreDe(CATEGORIAS_NOVEDAD, n.categoria)}${n.area ? ' · ' + n.area : ''}]${n.descripcion ? '\n    ' + n.descripcion : ''}`)
     .join('\n');
-  flow.caja([i.desarrollo, novedades && 'Novedades registradas:\n' + novedades].filter(Boolean).join('\n\n'), { minAlto: 60 });
+  flow.caja([i.desarrollo, novedades && 'Novedades registradas:\n' + novedades].filter(Boolean).join('\n\n'),{ minAlto: 60 });
 
   flow.encabezado('ACTIVIDADES REALIZADAS EN LA AGENCIA DURANTE LA VISITA');
   const actividades = i.actividades
     .map((a, k) => `${k + 1}. ${a.nombre}${a.descripcion ? '\n    ' + a.descripcion : ''}`)
     .join('\n');
-  flow.caja([i.actividadesGeneral, actividades && 'Actividades:\n' + actividades].filter(Boolean).join('\n\n'), { minAlto: 60 });
+  flow.caja([i.actividadesGeneral, actividades && 'Actividades:\n' + actividades].filter(Boolean).join('\n\n'),{ minAlto: 60 });
 
   // Página 2: planes de acción, observaciones y aprobación, firmas
   flow.paginaNueva();

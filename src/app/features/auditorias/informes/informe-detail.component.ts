@@ -96,7 +96,7 @@ import { nombreCompleto } from '../../../core/utils/nombre-persona';
           <details class="group" open>
             <summary class="cursor-pointer select-none px-5 py-4 font-extrabold text-slate-900 flex items-center justify-between">Desarrollo y novedades ({{ i.novedades.length }})<i-lucide name="chevron-down" class="w-4 h-4 group-open:rotate-180 transition-transform" aria-hidden="true"></i-lucide></summary>
             <div class="px-5 pb-5 space-y-3 text-sm">
-              <p class="whitespace-pre-line">{{ i.desarrollo || 'Sin descripción general.' }}</p>
+              @if (i.desarrollo) { <p class="whitespace-pre-line">{{ i.desarrollo }}</p> }
               @for (n of i.novedades; track n.id) {
                 <article class="rounded-xl border border-slate-200 p-3 space-y-2">
                   <div class="flex flex-wrap items-center gap-2"><strong>{{ n.titulo }}</strong>
@@ -112,7 +112,7 @@ import { nombreCompleto } from '../../../core/utils/nombre-persona';
           <details class="group">
             <summary class="cursor-pointer select-none px-5 py-4 font-extrabold text-slate-900 flex items-center justify-between">Actividades realizadas ({{ i.actividades.length }})<i-lucide name="chevron-down" class="w-4 h-4 group-open:rotate-180 transition-transform" aria-hidden="true"></i-lucide></summary>
             <div class="px-5 pb-5 space-y-3 text-sm">
-              <p class="whitespace-pre-line">{{ i.actividadesGeneral || 'Sin descripción general.' }}</p>
+              @if (i.actividadesGeneral) { <p class="whitespace-pre-line">{{ i.actividadesGeneral }}</p> }
               @for (a of i.actividades; track a.id) {
                 <article class="rounded-xl border border-slate-200 p-3 space-y-1">
                   <strong>{{ a.nombre }}</strong>
@@ -126,7 +126,7 @@ import { nombreCompleto } from '../../../core/utils/nombre-persona';
           <details class="group" open>
             <summary class="cursor-pointer select-none px-5 py-4 font-extrabold text-slate-900 flex items-center justify-between">Planes de acción ({{ i.planes.length }})<i-lucide name="chevron-down" class="w-4 h-4 group-open:rotate-180 transition-transform" aria-hidden="true"></i-lucide></summary>
             <div class="px-5 pb-5 space-y-3 text-sm">
-              <p class="whitespace-pre-line">{{ i.planesGeneral || 'Sin descripción general.' }}</p>
+              @if (i.planesGeneral) { <p class="whitespace-pre-line">{{ i.planesGeneral }}</p> }
               @for (p of i.planes; track p.id) {
                 <article class="rounded-xl border border-slate-200 p-3 space-y-2">
                   <div class="flex flex-wrap items-center gap-2">
