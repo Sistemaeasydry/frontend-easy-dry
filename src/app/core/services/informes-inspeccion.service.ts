@@ -1,6 +1,6 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { Observable } from 'rxjs';
+import { Observable, timeout } from 'rxjs';
 import { apiUrl } from '../config/env';
 import {
   Destinatario,
@@ -16,6 +16,9 @@ import {
 } from '../models/auditorias.model';
 import { ConsultaTabla } from '../models/paginacion.model';
 import { PaginaConResumen, cuerpoConsulta, postPagina } from '../utils/tabla-servidor';
+
+/** Tope de espera al guardar: si el servidor no responde, el formulario muestra el error en vez de quedarse «Guardando…» para siempre. */
+const TIEMPO_ESCRITURA_MS = 90_000;
 
 export interface ConsultaInformes extends Partial<ConsultaTabla> {
   agenciaId?: string;
@@ -59,21 +62,21 @@ export class InformesInspeccionService {
   }
 
   crear(datos: GuardarInforme): Observable<InformeDetalle> {
-    return this.http.post<InformeDetalle>(apiUrl(`${this.base}/create`), datos);
+    return this.http.post<InformeDetalle>(apiUrl(`${this.base}/create`), datos).pipe(timeout(TIEMPO_ESCRITURA_MS));
   }
 
   actualizar(datos: GuardarInforme): Observable<InformeDetalle> {
-    return this.http.post<InformeDetalle>(apiUrl(`${this.base}/update`), datos);
+    return this.http.post<InformeDetalle>(apiUrl(`${this.base}/update`), datos).pipe(timeout(TIEMPO_ESCRITURA_MS));
   }
 
   /** Guarda el informe de forma definitiva: exige la calificación, el jefe de taller validado y las cuatro firmas. */
   guardar(id: string): Observable<InformeDetalle> {
-    return this.http.post<InformeDetalle>(apiUrl(`${this.base}/guardar`), { id });
+    return this.http.post<InformeDetalle>(apiUrl(`${this.base}/guardar`), { id }).pipe(timeout(TIEMPO_ESCRITURA_MS));
   }
 
   /** Valida con su contraseña el sello de la agencia del informe: habilita la sección de firmas. */
   validarSello(informeId: string, password: string): Observable<InformeDetalle> {
-    return this.http.post<InformeDetalle>(apiUrl(`${this.base}/sello/validar`), { informeId, password });
+    return this.http.post<InformeDetalle>(apiUrl(`${this.base}/sello/validar`), { informeId, password }).pipe(timeout(TIEMPO_ESCRITURA_MS));
   }
 
   /** Regiones, clientes, agencias y roles para filtrar a quién adjuntar. */
@@ -95,7 +98,7 @@ export class InformesInspeccionService {
   }
 
   firmar(informeId: string, tipo: string, imagen: string, nombre?: string): Observable<InformeDetalle> {
-    return this.http.post<InformeDetalle>(apiUrl(`${this.base}/firmar`), { informeId, tipo, imagen, nombre });
+    return this.http.post<InformeDetalle>(apiUrl(`${this.base}/firmar`), { informeId, tipo, imagen, nombre }).pipe(timeout(TIEMPO_ESCRITURA_MS));
   }
 
   /** Aprueba un informe guardado firmando la recepción (solo Admin y Super Admin). */

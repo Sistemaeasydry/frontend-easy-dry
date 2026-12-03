@@ -9,8 +9,8 @@ export const GRIS: [number, number, number] = [100, 116, 139];
 
 export interface ImagenCargada { dataUrl: string; formato: 'PNG' | 'JPEG'; ancho: number; alto: number }
 
-/** Lado mayor, en píxeles, de las fotos que se meten en un PDF: de sobra para el recuadro impreso y sin archivos enormes. */
-const LADO_MAXIMO_FOTO = 1200;
+/** Lado mayor, en píxeles, de las fotos que se meten en un PDF: de sobra para el recuadro impreso (56×48 mm) y sin archivos enormes. */
+const LADO_MAXIMO_FOTO = 1000;
 
 const leerComoDataUrl = (blob: Blob): Promise<string> =>
   new Promise<string>((ok, mal) => {
@@ -20,12 +20,16 @@ const leerComoDataUrl = (blob: Blob): Promise<string> =>
     lector.readAsDataURL(blob);
   });
 
-const abrirImagen = (dataUrl: string): Promise<HTMLImageElement> =>
-  new Promise<HTMLImageElement>((ok, mal) => {
+/** Abre la imagen desde el propio archivo (sin pasar por base64, que triplica la memoria) y con límite de tiempo. */
+const abrirImagen = (blob: Blob): Promise<{ img: HTMLImageElement; liberar: () => void }> =>
+  new Promise((ok, mal) => {
+    const url = URL.createObjectURL(blob);
     const img = new Image();
-    img.onload = () => ok(img);
-    img.onerror = () => mal(new Error('imagen no válida'));
-    img.src = dataUrl;
+    const liberar = () => URL.revokeObjectURL(url);
+    const reloj = setTimeout(() => { liberar(); mal(new Error('la imagen tardó demasiado en abrirse')); }, 20000);
+    img.onload = () => { clearTimeout(reloj); ok({ img, liberar }); };
+    img.onerror = () => { clearTimeout(reloj); liberar(); mal(new Error('imagen no válida')); };
+    img.src = url;
   });
 
 /** Vuelve a dibujar la imagen como JPEG reducido: sirve para cualquier formato que abra el navegador (WEBP incluido). */
@@ -39,17 +43,24 @@ function comoJpeg(img: HTMLImageElement): ImagenCargada {
   ctx.fillStyle = '#ffffff';
   ctx.fillRect(0, 0, lienzo.width, lienzo.height);
   ctx.drawImage(img, 0, 0, lienzo.width, lienzo.height);
-  return { dataUrl: lienzo.toDataURL('image/jpeg', 0.82), formato: 'JPEG', ancho: lienzo.width, alto: lienzo.height };
+  const resultado: ImagenCargada = { dataUrl: lienzo.toDataURL('image/jpeg', 0.78), formato: 'JPEG', ancho: lienzo.width, alto: lienzo.height };
+  // Safari de tablet no libera la memoria de un lienzo grande mientras siga referenciado: con decenas de fotos se queda sin ella.
+  lienzo.width = 0;
+  lienzo.height = 0;
+  return resultado;
 }
 
 const seAbre = async (blob: Blob): Promise<boolean> => {
   try {
-    await abrirImagen(await leerComoDataUrl(blob));
+    (await abrirImagen(blob)).liberar();
     return true;
   } catch {
     return false;
   }
 };
+
+/** Cede el control al navegador para que la pantalla siga respondiendo entre foto y foto. */
+export const cederTurno = (): Promise<void> => new Promise((ok) => setTimeout(ok, 0));
 
 /**
  * Descarga una imagen y la deja lista para incrustar. Con `storage` es una foto de evidencia (privada), que va como JPEG reducido;
@@ -58,11 +69,15 @@ const seAbre = async (blob: Blob): Promise<boolean> => {
 export async function cargarImagen(origen: string, storage?: StorageUploadService, alFallar?: (motivo: string) => void): Promise<ImagenCargada | null> {
   try {
     const esFoto = !!storage && !origen.startsWith('data:') && !origen.startsWith('assets/');
-    const blob = esFoto ? await storage.descargarFoto(origen, seAbre) : await (await fetch(origen)).blob();
-    const dataUrl = await leerComoDataUrl(blob);
-    const img = await abrirImagen(dataUrl);
-    if (esFoto || !/image\/(png|jpeg)/.test(blob.type)) return comoJpeg(img);
-    return { dataUrl, formato: blob.type.includes('png') ? 'PNG' : 'JPEG', ancho: img.naturalWidth, alto: img.naturalHeight };
+    const blob = esFoto ? await storage.descargarFoto(origen, seAbre, true) : await (await fetch(origen)).blob();
+    const { img, liberar } = await abrirImagen(blob);
+    try {
+      if (esFoto || !/image\/(png|jpeg)/.test(blob.type)) return comoJpeg(img);
+      return { dataUrl: await leerComoDataUrl(blob), formato: blob.type.includes('png') ? 'PNG' : 'JPEG', ancho: img.naturalWidth, alto: img.naturalHeight };
+    } finally {
+      liberar();
+      await cederTurno();
+    }
   } catch (e) {
     const motivo = e instanceof Error ? e.message : String(e);
     console.warn('No se pudo incluir una imagen en el PDF:', motivo);

@@ -1,6 +1,6 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { firstValueFrom } from 'rxjs';
+import { firstValueFrom, timeout } from 'rxjs';
 import { apiUrl, environment } from '../config/env';
 import { AuthService } from './auth.service';
 import { MediaError, instalarResolutorDom } from './media-privada';
@@ -226,7 +226,7 @@ export class StorageUploadService {
 
     onProgress?.(40);
     const result = await firstValueFrom(
-      this.http.post<{ publicUrl?: string }>(apiUrl('/storage/upload'), form),
+      this.http.post<{ publicUrl?: string }>(apiUrl('/storage/upload'), form).pipe(timeout(110_000)),
     );
     onProgress?.(100);
 
@@ -368,15 +368,19 @@ export class StorageUploadService {
    * API, que aplica los mismos permisos. `esValida` descarta un archivo que llega pero no se puede abrir (p. ej. HEIC). Si nada sirve,
    * el error dice qué pasó en cada intento.
    */
-  async descargarFoto(value: string, esValida: (foto: Blob) => Promise<boolean> = async () => true): Promise<Blob> {
+  async descargarFoto(value: string, esValida: (foto: Blob) => Promise<boolean> = async () => true, preferirCopias = false): Promise<Blob> {
     const original = String(value).trim();
     const key = this.extractKey(original);
     const copias = key && !/^(thumbs|view)\//.test(key)
       ? ['view', 'thumbs'].map((carpeta) => `${carpeta}/${key.replace(/\.[^./]+$/, '')}.jpg`)
       : [];
+    // Para un PDF con muchas fotos se empieza por la copia grande (ya reducida): el original de un celular pesa varios MB y,
+    // multiplicado por decenas de fotos, deja sin memoria a una tablet.
+    const candidatas = preferirCopias && copias.length
+      ? [{ nombre: 'copia grande', valor: copias[0] }, { nombre: 'original', valor: original }, { nombre: 'miniatura', valor: copias[1] }]
+      : [original, ...copias].map((valor, i) => ({ nombre: ['original', 'copia grande', 'miniatura'][i], valor }));
     const motivos: string[] = [];
-    for (const [indice, candidata] of [original, ...copias].entries()) {
-      const nombre = ['original', 'copia grande', 'miniatura'][indice];
+    for (const { nombre, valor: candidata } of candidatas) {
       for (const via of ['S3', 'API'] as const) {
         try {
           const foto = via === 'S3' ? await this.descargarDeS3(candidata) : await this.descargarPorApi(candidata);
@@ -392,15 +396,25 @@ export class StorageUploadService {
   }
 
   private async descargarDeS3(value: string): Promise<Blob> {
-    const respuesta = await fetch(await this.resolveMediaUrlStrict(value), { cache: 'no-store' });
-    if (!respuesta.ok) throw new Error(`HTTP ${respuesta.status}`);
-    return respuesta.blob();
+    const url = await this.resolveMediaUrlStrict(value);
+    // Sin límite de tiempo, una conexión lenta o colgada dejaba el PDF «Generando…» para siempre.
+    const control = new AbortController();
+    const temporizador = setTimeout(() => control.abort(), 25000);
+    try {
+      const respuesta = await fetch(url, { cache: 'no-store', signal: control.signal });
+      if (!respuesta.ok) throw new Error(`HTTP ${respuesta.status}`);
+      return await respuesta.blob();
+    } catch (e) {
+      throw control.signal.aborted ? new Error('tiempo de espera agotado') : e;
+    } finally {
+      clearTimeout(temporizador);
+    }
   }
 
   private descargarPorApi(value: string): Promise<Blob> {
     const key = this.extractKey(value) || value;
     return firstValueFrom(
-      this.http.get(apiUrl(`/storage/contenido?key=${encodeURIComponent(key)}`), { responseType: 'blob', headers: { 'X-Silent-Fallback': '1' } }),
+      this.http.get(apiUrl(`/storage/contenido?key=${encodeURIComponent(key)}`), { responseType: 'blob', headers: { 'X-Silent-Fallback': '1' } }).pipe(timeout(25000)),
     );
   }
 

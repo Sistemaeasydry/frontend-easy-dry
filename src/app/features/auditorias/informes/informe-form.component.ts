@@ -814,6 +814,10 @@ export class InformeFormComponent implements OnInit {
   private payload(): GuardarInforme {
     const f = this.form;
     return {
+    if (EvidenciasFotosComponent.subidasEnCurso > 0) {
+      this.errorGuardado = 'Se están subiendo fotos. Espera a que terminen para guardar.';
+      return false;
+    }
       ...(this.detalle ? { id: this.detalle.id } : {}),
       agenciaId: f.agenciaId,
       destinatarioNombre: this.vistaPara,

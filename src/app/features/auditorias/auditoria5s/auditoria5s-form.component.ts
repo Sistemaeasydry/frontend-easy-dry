@@ -501,6 +501,10 @@ export class Auditoria5sFormComponent implements OnInit, OnDestroy {
   async guardar(silencioso = false): Promise<boolean> {
     this.errorGuardado = '';
     if (!this.detalle) return false;
+    if (EvidenciasFotosComponent.subidasEnCurso > 0) {
+      this.errorGuardado = 'Se están subiendo fotos. Espera a que terminen para guardar.';
+      return false;
+    }
     if (!this.agenciaId) {
       this.errorGuardado = 'Elige la agencia para guardar el borrador.';
       this.irA(0);

@@ -7,6 +7,44 @@ import { ThumbSrcDirective } from '../../../shared/directives/thumb-src.directiv
 import { VisorMediaService } from '../../../shared/services/visor-media.service';
 import { mensajeError } from '../../../core/models/auditorias.model';
 
+/** Lado mayor, en píxeles, al que se reducen las fotos antes de subirlas: sobra para leerlas en pantalla y en el PDF. */
+const LADO_MAXIMO_SUBIDA = 1920;
+/** Por debajo de este peso una foto ya es liviana y se sube tal cual. */
+const PESO_SIN_REDUCIR = 600 * 1024;
+const SUBIDAS_A_LA_VEZ = 3;
+const TIEMPO_SUBIDA_MS = 120_000;
+
+/** Reduce una foto de cámara (de 5–15 MB en una tablet) a un JPEG de unos cientos de KB. Si el navegador no la abre, se sube como está. */
+async function reducirFoto(archivo: File): Promise<File> {
+  if (!archivo.type.startsWith('image/') || archivo.type === 'image/gif' || archivo.size <= PESO_SIN_REDUCIR) return archivo;
+  try {
+    const bmp = await createImageBitmap(archivo, { imageOrientation: 'from-image' });
+    const escala = Math.min(1, LADO_MAXIMO_SUBIDA / Math.max(bmp.width, bmp.height));
+    const lienzo = document.createElement('canvas');
+    lienzo.width = Math.max(1, Math.round(bmp.width * escala));
+    lienzo.height = Math.max(1, Math.round(bmp.height * escala));
+    const ctx = lienzo.getContext('2d');
+    if (!ctx) { bmp.close(); return archivo; }
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, lienzo.width, lienzo.height);
+    ctx.drawImage(bmp, 0, 0, lienzo.width, lienzo.height);
+    bmp.close();
+    const blob = await new Promise<Blob | null>((ok) => lienzo.toBlob(ok, 'image/jpeg', 0.82));
+    lienzo.width = 0;
+    lienzo.height = 0;
+    if (!blob || blob.size >= archivo.size) return archivo;
+    return new File([blob], archivo.name.replace(/\.[^.]+$/, '') + '.jpg', { type: 'image/jpeg' });
+  } catch {
+    return archivo;
+  }
+}
+
+const conLimite = <T>(p: Promise<T>, ms: number): Promise<T> =>
+  new Promise<T>((ok, mal) => {
+    const reloj = setTimeout(() => mal(new Error('La subida tardó demasiado. Revisa tu conexión e inténtalo de nuevo.')), ms);
+    p.then((v) => { clearTimeout(reloj); ok(v); }, (e) => { clearTimeout(reloj); mal(e); });
+  });
+
 /**
  * Fotos de evidencia de una novedad, actividad, plan, hallazgo o acción correctiva. Cada foto se sube al almacenamiento privado
  * (agencias/{agencia}/auditorias/…) y aquí solo se guardan sus direcciones. Se pueden tomar con la cámara o elegir de la galería o del equipo.
@@ -138,6 +176,9 @@ export class EvidenciasFotosComponent implements OnDestroy {
     await this.subirArchivos(archivos);
   }
 
+  /** Fotos que se están subiendo en toda la pantalla: guardar el informe antes de que terminen dejaría fotos sin registrar. */
+  static subidasEnCurso = 0;
+
   private async subirArchivos(archivos: File[]): Promise<void> {
     if (!archivos.length) return;
     if (!this.agenciaId) {
@@ -145,28 +186,42 @@ export class EvidenciasFotosComponent implements OnDestroy {
       return;
     }
     this.subiendo = true;
-    const nuevas: string[] = [];
-    try {
-      for (const archivo of archivos) {
-        const url = await this.storage.uploadMedia(archivo, {
-          category: 'AUDITORIAS',
-          type: 'FOTO_AUDITORIA',
-          agenciaId: this.agenciaId,
-          auditoriaTipo: this.tipo,
-          auditoriaId: this.referenciaId,
-          fileName: archivo.name,
-          contentType: archivo.type || 'image/jpeg',
-        });
-        nuevas.push(url);
+    EvidenciasFotosComponent.subidasEnCurso++;
+    const resultados: (string | null)[] = new Array(archivos.length).fill(null);
+    let primerError = '';
+    let siguiente = 0;
+    const trabajador = async () => {
+      while (siguiente < archivos.length) {
+        const i = siguiente++;
+        try {
+          const archivo = await reducirFoto(archivos[i]);
+          resultados[i] = await conLimite(this.storage.uploadMedia(archivo, {
+            category: 'AUDITORIAS',
+            type: 'FOTO_AUDITORIA',
+            agenciaId: this.agenciaId,
+            auditoriaTipo: this.tipo,
+            auditoriaId: this.referenciaId,
+            fileName: archivo.name,
+            contentType: archivo.type || 'image/jpeg',
+          }), TIEMPO_SUBIDA_MS);
+        } catch (e) {
+          // Una foto que falla no detiene las demás.
+          primerError ||= mensajeError(e);
+        }
       }
-    } catch (e) {
-      this.toast.error('No se pudo subir la foto', mensajeError(e));
+    };
+    try {
+      await Promise.all(Array.from({ length: Math.min(SUBIDAS_A_LA_VEZ, archivos.length) }, trabajador));
     } finally {
+      EvidenciasFotosComponent.subidasEnCurso--;
       this.subiendo = false;
+      const nuevas = resultados.filter((u): u is string => !!u);
       if (nuevas.length) {
         this.fotos = [...this.fotos, ...nuevas];
         this.fotosChange.emit(this.fotos);
       }
+      const fallidas = archivos.length - nuevas.length;
+      if (fallidas) this.toast.error(`No se pudo subir ${fallidas === 1 ? 'una foto' : `${fallidas} fotos`}`, primerError);
     }
   }
 

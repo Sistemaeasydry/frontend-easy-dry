@@ -528,7 +528,8 @@ export interface FilaComparacion {
 
 /** Mensaje legible de un error HTTP del servidor. */
 export function mensajeError(err: unknown, porDefecto = 'No se pudo completar la acción.'): string {
-  const e = err as { error?: { message?: string | string[] }; message?: string } | undefined;
+  const e = err as { error?: { message?: string | string[] }; message?: string; name?: string } | undefined;
+  if (e?.name === 'TimeoutError') return 'El servidor tardó demasiado en responder. Revisa tu conexión y vuelve a intentarlo: lo que ya estaba guardado no se pierde.';
   const detalle = e?.error?.message;
   if (Array.isArray(detalle)) return detalle.join('. ');
   return detalle || e?.message || porDefecto;
