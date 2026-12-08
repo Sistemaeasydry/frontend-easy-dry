@@ -17,18 +17,22 @@ const TIEMPO_SUBIDA_MS = 120_000;
 /** Reduce una foto de cámara (de 5–15 MB en una tablet) a un JPEG de unos cientos de KB. Si el navegador no la abre, se sube como está. */
 async function reducirFoto(archivo: File): Promise<File> {
   if (!archivo.type.startsWith('image/') || archivo.type === 'image/gif' || archivo.size <= PESO_SIN_REDUCIR) return archivo;
+  // Se abre como <img> y no con createImageBitmap: así el navegador gasta unas cuatro veces menos memoria, que es lo que
+  // le falta a una tablet al subir varias fotos. La orientación de la cámara (EXIF) se respeta igual.
+  const url = URL.createObjectURL(archivo);
+  const img = new Image();
   try {
-    const bmp = await createImageBitmap(archivo, { imageOrientation: 'from-image' });
-    const escala = Math.min(1, LADO_MAXIMO_SUBIDA / Math.max(bmp.width, bmp.height));
+    img.src = url;
+    await img.decode();
+    const escala = Math.min(1, LADO_MAXIMO_SUBIDA / Math.max(img.naturalWidth, img.naturalHeight));
     const lienzo = document.createElement('canvas');
-    lienzo.width = Math.max(1, Math.round(bmp.width * escala));
-    lienzo.height = Math.max(1, Math.round(bmp.height * escala));
+    lienzo.width = Math.max(1, Math.round(img.naturalWidth * escala));
+    lienzo.height = Math.max(1, Math.round(img.naturalHeight * escala));
     const ctx = lienzo.getContext('2d');
-    if (!ctx) { bmp.close(); return archivo; }
+    if (!ctx) return archivo;
     ctx.fillStyle = '#ffffff';
     ctx.fillRect(0, 0, lienzo.width, lienzo.height);
-    ctx.drawImage(bmp, 0, 0, lienzo.width, lienzo.height);
-    bmp.close();
+    ctx.drawImage(img, 0, 0, lienzo.width, lienzo.height);
     const blob = await new Promise<Blob | null>((ok) => lienzo.toBlob(ok, 'image/jpeg', 0.82));
     lienzo.width = 0;
     lienzo.height = 0;
@@ -36,6 +40,9 @@ async function reducirFoto(archivo: File): Promise<File> {
     return new File([blob], archivo.name.replace(/\.[^.]+$/, '') + '.jpg', { type: 'image/jpeg' });
   } catch {
     return archivo;
+  } finally {
+    img.src = '';
+    URL.revokeObjectURL(url);
   }
 }
 
