@@ -1,4 +1,4 @@
-import { Component, OnInit, inject } from '@angular/core';
+import { Component, OnDestroy, OnInit, inject } from '@angular/core';
 import { CommonModule, Location } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -66,6 +66,12 @@ const aLocal = (iso: string) => {
       } @else if (errorCarga) {
         <div class="estado-error" role="alert">{{ errorCarga }}</div>
       } @else {
+        @if (recuperado) {
+          <div class="rounded-xl border border-sky-200 bg-sky-50 p-4 flex flex-col sm:flex-row sm:items-center gap-3" role="status">
+            <p class="text-sm text-sky-900 flex-1"><strong>Recuperamos lo que estabas haciendo</strong> y no se había guardado. Revisa y toca «Guardar borrador».</p>
+            <button type="button" class="btn btn-secondary btn-sm shrink-0" (click)="descartarRecuperado()">Descartar</button>
+          </div>
+        }
         <!-- Progreso -->
         <nav aria-label="Pasos del informe" class="bg-white rounded-2xl border border-slate-100 shadow-easydry p-3 sm:p-4">
           <div class="flex items-center justify-between mb-2 text-xs font-bold text-slate-600">
@@ -460,7 +466,7 @@ const aLocal = (iso: string) => {
     </div>
   `,
 })
-export class InformeFormComponent implements OnInit {
+export class InformeFormComponent implements OnInit, OnDestroy {
   private readonly api = inject(InformesInspeccionService);
   private readonly auth = inject(AuthService);
   private readonly toast = inject(ToastService);
@@ -610,11 +616,103 @@ export class InformeFormComponent implements OnInit {
         }
         this.aplicar(d);
       }
+      this.iniciarCopiaLocal();
     } catch (e) {
       this.errorCarga = mensajeError(e, 'No se pudo cargar el formulario.');
     } finally {
       this.cargando = false;
     }
+  }
+
+  ngOnDestroy(): void {
+    this.guardarCopiaLocal();
+    clearInterval(this.relojCopia);
+    document.removeEventListener('visibilitychange', this.guardarCopiaLocal);
+    window.removeEventListener('pagehide', this.guardarCopiaLocal);
+  }
+
+  // Copia en el equipo de lo que aún no está en el servidor: en un teléfono, al abrir la cámara o la galería el navegador
+  // puede cerrar la página para liberar memoria y, al volver, la recarga en blanco.
+
+  /** Se está mostrando información recuperada de esa copia. */
+  recuperado = false;
+  /** El formulario tal como se abrió o se guardó por última vez: si sigue igual, no hay nada que copiar. */
+  private formularioLimpio = '';
+  private relojCopia?: ReturnType<typeof setInterval>;
+
+  private claveCopia(id = this.detalle?.id): string {
+    return `easydry_informe_sin_guardar:${this.auth.getCurrentUser()?.id ?? ''}:${id ?? 'nuevo'}`;
+  }
+
+  private estadoFormulario(): string {
+    return JSON.stringify([this.form, this.adjuntosPrevios]);
+  }
+
+  private iniciarCopiaLocal(): void {
+    if (!this.editable) return;
+    if (!this.detalle) this.formularioLimpio = this.estadoFormulario();
+    this.restaurarCopiaLocal();
+    this.relojCopia = setInterval(this.guardarCopiaLocal, 2000);
+    document.addEventListener('visibilitychange', this.guardarCopiaLocal);
+    window.addEventListener('pagehide', this.guardarCopiaLocal);
+  }
+
+  private readonly guardarCopiaLocal = (): void => {
+    if (!this.formularioLimpio || !this.editable) return;
+    try {
+      if (this.estadoFormulario() === this.formularioLimpio) { localStorage.removeItem(this.claveCopia()); return; }
+      localStorage.setItem(this.claveCopia(), JSON.stringify({
+        base: this.huellaGuardada,
+        form: this.form,
+        adjuntosPrevios: this.adjuntosPrevios,
+        nombresFirmantes: this.nombresFirmantes,
+        paso: this.paso,
+      }));
+    } catch {
+      // Sin espacio o almacenamiento bloqueado: el formulario sigue funcionando, solo sin copia.
+    }
+  };
+
+  private restaurarCopiaLocal(): void {
+    try {
+      const copia = JSON.parse(localStorage.getItem(this.claveCopia()) ?? 'null');
+      if (!copia?.form) return;
+      // Si el informe cambió en el servidor después de la copia, manda el servidor.
+      if (copia.base !== this.huellaGuardada) { localStorage.removeItem(this.claveCopia()); return; }
+      this.form = { ...this.form, ...copia.form, ...(this.detalle ? {} : { fecha: this.form.fecha }) };
+      this.adjuntosPrevios = copia.adjuntosPrevios ?? [];
+      this.nombresFirmantes = copia.nombresFirmantes ?? {};
+      this.paso = this.pasos.some((p) => p.id === copia.paso) ? copia.paso : 1;
+      // Quien tenía cambios en un informe firmado ya había aceptado modificarlo.
+      this.desbloqueado = this.bloqueadoPorFirmas;
+      this.recuperado = true;
+    } catch {
+      // Copia ilegible: se ignora.
+    }
+  }
+
+  async descartarRecuperado(): Promise<void> {
+    const ok = await this.confirmar.pedir({
+      titulo: 'Descartar lo recuperado',
+      mensaje: 'Se borrará lo que no se había guardado en el servidor. ¿Quieres descartarlo?',
+      textoConfirmar: 'Descartar',
+      tipo: 'peligro',
+      icono: 'alert-triangle',
+    });
+    if (!ok) return;
+    if (this.detalle) {
+      this.aplicar(this.detalle);
+    } else {
+      localStorage.removeItem(this.claveCopia());
+      this.form = this.formularioVacio();
+      if (this.agencias.length === 1) this.form.agenciaId = this.agencias[0].id;
+      this.adjuntosPrevios = [];
+      this.formularioLimpio = this.estadoFormulario();
+    }
+    this.nombresFirmantes = {};
+    this.desbloqueado = false;
+    this.recuperado = false;
+    this.paso = 1;
   }
 
   /** Lo último que se guardó o cargó, tal como viaja al servidor: permite saber si el formulario cambió desde entonces. */
@@ -639,6 +737,7 @@ export class InformeFormComponent implements OnInit {
       planes: d.planes.map((p) => ({ ...p, evidenciaCumplimiento: [...p.evidenciaCumplimiento] })),
     };
     this.huellaGuardada = JSON.stringify(this.payload());
+    this.formularioLimpio = this.estadoFormulario();
   }
 
   /**
@@ -829,6 +928,10 @@ export class InformeFormComponent implements OnInit {
       const d = await firstValueFrom(this.detalle ? this.api.actualizar(datos) : this.api.crear(datos));
       const eraNuevo = !this.detalle;
       this.aplicar(d);
+      // Ya está en el servidor: se borra la copia local.
+      this.recuperado = false;
+      localStorage.removeItem(this.claveCopia());
+      if (eraNuevo) localStorage.removeItem(this.claveCopia('nuevo'));
       if (this.adjuntosPrevios.length) {
         try {
           this.detalle = await firstValueFrom(this.api.adjuntar(d.id, this.adjuntosPrevios.map((u) => u.id)));

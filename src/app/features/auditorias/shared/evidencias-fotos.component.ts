@@ -39,6 +39,17 @@ async function reducirFoto(archivo: File): Promise<File> {
   }
 }
 
+/**
+ * Las fotos se reducen de una en una: abrir una foto de celular ocupa cientos de MB y con varias a la vez el navegador
+ * del teléfono se queda sin memoria, cierra la página y la recarga.
+ */
+let colaDeReduccion: Promise<unknown> = Promise.resolve();
+function reducirEnCola(archivo: File): Promise<File> {
+  const turno = colaDeReduccion.then(() => reducirFoto(archivo));
+  colaDeReduccion = turno.catch(() => undefined);
+  return turno;
+}
+
 const conLimite = <T>(p: Promise<T>, ms: number): Promise<T> =>
   new Promise<T>((ok, mal) => {
     const reloj = setTimeout(() => mal(new Error('La subida tardó demasiado. Revisa tu conexión e inténtalo de nuevo.')), ms);
@@ -194,7 +205,7 @@ export class EvidenciasFotosComponent implements OnDestroy {
       while (siguiente < archivos.length) {
         const i = siguiente++;
         try {
-          const archivo = await reducirFoto(archivos[i]);
+          const archivo = await reducirEnCola(archivos[i]);
           resultados[i] = await conLimite(this.storage.uploadMedia(archivo, {
             category: 'AUDITORIAS',
             type: 'FOTO_AUDITORIA',
