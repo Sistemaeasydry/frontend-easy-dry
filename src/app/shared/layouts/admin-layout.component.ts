@@ -22,11 +22,13 @@ import { UiStateService } from '../../core/services/ui-state.service';
         [style.margin-left.rem]="uiState.sidebarReservedWidth() / 16">
         <app-header></app-header>
 
-        <main class="flex-1 overflow-y-auto">
+        <!-- «relative» es necesario: sin él, lo posicionado en absoluto dentro (p. ej. los selectores de archivo ocultos) estira
+             la página entera y, al enfocarlo, la pantalla se desplaza a una zona en blanco. Quien hace scroll es <main>. -->
+        <main #contenido class="relative flex-1 overflow-y-auto">
           <!-- Contenido fluido: ocupa todo el ancho disponible con márgenes estándar que escalan por
                breakpoint, alineados con el header (sin tope de ancho que deje franjas vacías en monitores grandes). -->
           <div class="px-4 py-6 sm:px-6 lg:px-8 lg:py-8 2xl:px-10 w-full animate-fade-in">
-            <router-outlet></router-outlet>
+            <router-outlet (activate)="contenido.scrollTop = 0"></router-outlet>
           </div>
         </main>
       </div>

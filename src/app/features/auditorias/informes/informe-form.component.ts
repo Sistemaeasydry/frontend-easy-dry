@@ -749,17 +749,22 @@ export class InformeFormComponent implements OnInit, OnDestroy {
     return this.guardar(true);
   }
 
+  /** La página no se desplaza: quien hace scroll es el <main> del diseño. */
+  private subirAlInicio(): void {
+    document.querySelector('main')?.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
   irA(n: number): void {
     const destino = Math.min(this.pasos.length, Math.max(1, n));
     // Las firmas y el guardado exigen al jefe de taller validado con su contraseña.
     if (destino > 6 && this.editable && this.requiereSello && !this.selloValidado) {
       this.paso = 6;
       this.errorSello = 'Ingresa la contraseña del sello del taller para pasar a las firmas.';
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      this.subirAlInicio();
       return;
     }
     this.paso = destino;
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    this.subirAlInicio();
   }
 
   /** «Siguiente»: desde la calificación valida el sello de la agencia (con la contraseña escrita) antes de pasar a las firmas. */

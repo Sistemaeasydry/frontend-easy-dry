@@ -422,7 +422,7 @@ export class Auditoria5sFormComponent implements OnInit, OnDestroy {
 
   irA(n: number): void {
     this.seccion = Math.min(6, Math.max(0, n));
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    document.querySelector('main')?.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
   irAlCriterio(numero: number): void {
