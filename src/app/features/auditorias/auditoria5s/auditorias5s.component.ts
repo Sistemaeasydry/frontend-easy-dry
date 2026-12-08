@@ -119,6 +119,7 @@ type Pestana = 'resumen' | 'auditorias' | 'acciones' | 'historial';
           searchPlaceholder="Buscar por código o agencia…" caption="Auditorías 5S" emptyTitle="Aún no hay auditorías 5S en tu alcance"
           (queryChange)="tabla.alCambiar($event)" (reintentar)="tabla.cargar(true)">
           <ng-template appCell="codigo" let-a><a [routerLink]="['/auditorias-5s', a.id]" class="font-mono font-extrabold text-easydry-blue hover:underline">{{ a.codigo }}</a></ng-template>
+          <ng-template appCell="agencia" let-a>{{ a.agenciaNombre || '—' }}</ng-template>
           <ng-template appCell="fecha" let-a><span class="whitespace-nowrap">{{ a.fecha | date:'dd/MM/yyyy' }}</span></ng-template>
           <ng-template appCell="formato" let-a><span class="badge badge-neutral" [attr.title]="a.formatoNombre">{{ etiqueta(a.formato) }}</span></ng-template>
           <ng-template appCell="puntaje" let-a>@if (a.puntaje !== null && a.evaluados) { <span class="tabular-nums font-bold">{{ a.puntaje }}/{{ a.puntajeMaximo }}</span> } @else { — }</ng-template>
@@ -240,7 +241,7 @@ export class Auditorias5sComponent implements OnInit, OnDestroy {
 
   readonly columnas: TableColumn[] = [
     { key: 'codigo', label: 'Código', type: 'custom', sortable: true },
-    { key: 'agencia', label: 'Agencia', type: 'text', sortable: true },
+    { key: 'agencia', label: 'Agencia', type: 'custom', sortable: true },
     { key: 'fecha', label: 'Fecha', type: 'custom', sortable: true, defaultSort: 'desc' },
     { key: 'auditorNombre', label: 'Auditor', type: 'text', hideOnMobile: true },
     { key: 'formato', label: 'Formato', type: 'custom', sortable: true, hideOnMobile: true },

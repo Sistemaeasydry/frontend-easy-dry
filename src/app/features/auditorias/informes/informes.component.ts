@@ -129,8 +129,12 @@ import { HistorialInformeComponent } from './historial-informe.component';
           <a [routerLink]="['/informes-inspeccion', i.id]" class="font-mono font-extrabold text-easydry-blue hover:underline">{{ i.numero }}</a>
           <p class="text-[11px] text-slate-500">Visita N.º {{ i.numeroMensual }}</p>
         </ng-template>
+        <ng-template appCell="agencia" let-i>{{ i.agenciaNombre || '—' }}</ng-template>
+        <ng-template appCell="responsable" let-i>{{ i.inspectorNombre || '—' }}</ng-template>
+        <ng-template appCell="destinatario" let-i>{{ i.destinatarioNombre || '—' }}</ng-template>
         <ng-template appCell="fecha" let-i>
-          <span class="whitespace-nowrap">{{ i.fecha | date:'dd/MM/yyyy' }}</span>
+          <span class="whitespace-nowrap">{{ (i.fechaVisita || i.fecha) | date:'dd/MM/yyyy' }}</span>
+          @if (i.fechaVisita) { <p class="text-[11px] text-slate-500 whitespace-nowrap">{{ i.fechaVisita | date:'HH:mm' }}</p> }
         </ng-template>
         <ng-template appCell="asunto" let-i>
           <p class="font-semibold text-slate-800 line-clamp-2">{{ i.asunto || '— sin asunto —' }}</p>
@@ -192,10 +196,10 @@ export class InformesComponent implements OnInit, OnDestroy {
 
   readonly columnas: TableColumn[] = [
     { key: 'numero', label: 'N.º informe', type: 'custom', sortable: true, defaultSort: 'desc' },
-    { key: 'agencia', label: 'Agencia', sortable: true, type: 'text' },
+    { key: 'agencia', label: 'Agencia', sortable: true, type: 'custom' },
     { key: 'fecha', label: 'Fecha', type: 'custom', sortable: true, defaultSort: 'desc' },
-    { key: 'responsable', label: 'Responsable', sortable: true, type: 'text', hideOnMobile: true },
-    { key: 'destinatario', label: 'Destinatario', sortable: true, type: 'text', hideOnMobile: true },
+    { key: 'responsable', label: 'Responsable', sortable: true, type: 'custom', hideOnMobile: true },
+    { key: 'destinatario', label: 'Destinatario', sortable: true, type: 'custom', hideOnMobile: true },
     { key: 'asunto', label: 'Asunto', type: 'custom', sortable: true },
     { key: 'estado', label: 'Estado', type: 'custom', sortable: true },
     { key: 'calificacion', label: 'Calificación', type: 'custom', sortable: true },
