@@ -4,12 +4,13 @@ import { RouterOutlet } from '@angular/router';
 import { SidebarComponent } from '../components/sidebar/sidebar.component';
 import { HeaderComponent } from '../components/header/header.component';
 import { ToastComponent } from '../components/toast/toast.component';
+import { ComunicadoEmergenteComponent } from '../../features/rrhh/comunicado-emergente.component';
 import { UiStateService } from '../../core/services/ui-state.service';
 
 @Component({
   selector: 'app-admin-layout',
   standalone: true,
-  imports: [CommonModule, RouterOutlet, SidebarComponent, HeaderComponent, ToastComponent],
+  imports: [CommonModule, RouterOutlet, SidebarComponent, HeaderComponent, ToastComponent, ComunicadoEmergenteComponent],
   template: `
     <div class="h-dvh bg-slate-50">
       <!-- Sidebar: fijado expandido (260px) o mini (68px) empujan el contenido; la vista previa flotante
@@ -33,6 +34,7 @@ import { UiStateService } from '../../core/services/ui-state.service';
         </main>
       </div>
 
+      <app-comunicado-emergente></app-comunicado-emergente>
       <app-toast></app-toast>
     </div>
   `,

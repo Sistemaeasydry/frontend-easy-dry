@@ -102,7 +102,7 @@ export class RrhhAdjuntosComponent implements OnChanges {
   @Input() editable = true;
   @Input() etiqueta = 'Adjuntar archivos';
   /** Con valor, todo se sube con ese tipo (p. ej. FOTO_DOTACION) y solo se aceptan fotos. */
-  @Input() soloFotosTipo: 'FOTO_DOTACION' | null = null;
+  @Input() soloFotosTipo: 'FOTO_DOTACION' | 'FOTO_TAREA' | null = null;
   /** Máximo de archivos (por defecto el de las tareas). */
   @Input() maximo = MAX_ADJUNTOS;
   @Output() elegidosChange = new EventEmitter<AdjuntoElegido[]>();

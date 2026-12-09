@@ -171,6 +171,20 @@ export const MENU_CONFIG: MenuItem[] = [
     group: 'RRHH'
   },
   {
+    label: 'Solicitudes',
+    route: '/rrhh/solicitudes',
+    icon: 'file-text',
+    moduloCodigo: 'rrhh/solicitudes',
+    group: 'RRHH'
+  },
+  {
+    label: 'Comunicados',
+    route: '/rrhh/comunicaciones',
+    icon: 'megaphone',
+    moduloCodigo: 'rrhh/comunicaciones',
+    group: 'RRHH'
+  },
+  {
     label: 'Dotaciones',
     route: '/rrhh/dotaciones',
     icon: 'package-check',

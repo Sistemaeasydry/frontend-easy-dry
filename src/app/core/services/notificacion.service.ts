@@ -77,6 +77,8 @@ const ENLACE_POR_ENTIDAD: Record<string, { enlace: string; enlaceLabel: string }
   AGENCIA: { enlace: '/sucursales', enlaceLabel: 'Ver Agencia' },
   INFORME_INSPECCION: { enlace: '/informes-inspeccion', enlaceLabel: 'Ver informe' },
   TAREA_RRHH: { enlace: '/rrhh/tareas', enlaceLabel: 'Ver tarea' },
+  SOLICITUD_RRHH: { enlace: '/rrhh/solicitudes', enlaceLabel: 'Ver solicitud' },
+  COMUNICADO_RRHH: { enlace: '/rrhh/comunicaciones', enlaceLabel: 'Ver comunicado' },
   BODEGA: { enlace: '/inventario', enlaceLabel: 'Ver bodega' },
 };
 
@@ -118,6 +120,7 @@ export class NotificacionService {
       enlace:
         n.entidadTipo === 'INFORME_INSPECCION' && (n.entidadId || n.data?.informeId) ? `${enlaceInfo?.enlace}/${n.entidadId || n.data.informeId}`
         : n.entidadTipo === 'TAREA_RRHH' && (n.entidadId || n.data?.tareaId) ? `${enlaceInfo?.enlace}/${n.entidadId || n.data.tareaId}`
+        : n.entidadTipo === 'SOLICITUD_RRHH' && (n.entidadId || n.data?.solicitudId) ? `${enlaceInfo?.enlace}/${n.entidadId || n.data.solicitudId}`
         : enlaceInfo?.enlace,
       enlaceLabel: enlaceInfo?.enlaceLabel,
     };

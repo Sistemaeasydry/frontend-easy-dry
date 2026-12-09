@@ -229,6 +229,33 @@ export const routes: Routes = [
         ]
       },
       {
+        path: 'rrhh/solicitudes',
+        loadComponent: () =>
+          import('./features/rrhh/rrhh-solicitudes.component').then(m => m.RrhhSolicitudesComponent),
+        canActivate: [
+          authGuard,
+          moduloGuard('rrhh/solicitudes')
+        ]
+      },
+      {
+        path: 'rrhh/solicitudes/:solicitud',
+        loadComponent: () =>
+          import('./features/rrhh/rrhh-solicitudes.component').then(m => m.RrhhSolicitudesComponent),
+        canActivate: [
+          authGuard,
+          moduloGuard('rrhh/solicitudes')
+        ]
+      },
+      {
+        path: 'rrhh/comunicaciones',
+        loadComponent: () =>
+          import('./features/rrhh/rrhh-comunicaciones.component').then(m => m.RrhhComunicacionesComponent),
+        canActivate: [
+          authGuard,
+          moduloGuard('rrhh/comunicaciones')
+        ]
+      },
+      {
         path: 'rrhh/dotaciones',
         loadComponent: () =>
           import('./features/rrhh/rrhh-dotaciones.component').then(m => m.RrhhDotacionesComponent),

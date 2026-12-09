@@ -220,6 +220,103 @@ export interface SitioConUbicacion {
   radioM: number;
 }
 
+export interface ComunicadoApi {
+  id: string;
+  numero: number;
+  titulo: string;
+  mensaje: string;
+  paraTodos: boolean;
+  /** Clave de la imagen del comunicado (se pide con URL firmada); null si no tiene. */
+  imagenKey: string | null;
+  creadoPorId: string;
+  creadoPorNombre: string;
+  creadoPorRol: string;
+  createdAt: string;
+  /** Agencias, regiones y roles con los que se dirigió (vacíos si fue para todos o para personas sueltas). */
+  segmentos: { agencias: string[]; regiones: string[]; roles: string[] };
+  /** Le llegó a quien mira: se dirigió a todos o él está entre las personas elegidas. */
+  paraMi: boolean;
+  cantidadDestinatarios: number;
+  /** Nombres de las personas elegidas (vacío si fue para todo el personal). */
+  destinatarios: string[];
+}
+
+export type TipoSolicitud = 'PERMISO' | 'VACACIONES' | 'PAGO_VACACIONES' | 'ADELANTO';
+export type EstadoSolicitud = 'PENDIENTE' | 'APROBADA' | 'PAGADA' | 'RECHAZADA' | 'CANCELADA';
+
+export interface SolicitudApi {
+  id: string;
+  numero: string;
+  tipo: TipoSolicitud;
+  estado: EstadoSolicitud;
+  solicitante: { id: string; nombre: string; rol: string; agencia: string | null };
+  motivo: string;
+  permisoTipo: string | null;
+  desde: string | null;
+  hasta: string | null;
+  dias: number | null;
+  monto: number | null;
+  montoAprobado: number | null;
+  tratamiento: string | null;
+  resueltaPor: string | null;
+  resueltaEn: string | null;
+  comentario: string | null;
+  pagadaPor: string | null;
+  pagadaEn: string | null;
+  fechaPago: string | null;
+  notaPago: string | null;
+  canceladaEn: string | null;
+  creadaEn: string;
+  /** Solo en la vista de gestión. */
+  esMia?: boolean;
+  puedeResolver?: boolean;
+}
+
+export interface SolicitudDetalleApi extends SolicitudApi {
+  adjuntos: Array<{ id: string; etapa: 'RESPALDO' | 'PAGO'; key: string; nombre: string; mime: string; tamanioBytes: number; tipo: 'IMAGEN' | 'VIDEO' | 'DOCUMENTO' }>;
+  historial: Array<{ id: string; accion: string; estadoAnterior: EstadoSolicitud | null; estadoNuevo: EstadoSolicitud; usuarioNombre: string; rol: string; detalle: string | null; createdAt: string }>;
+  avisos: Array<{ numero: string; tipo: TipoSolicitud; estado: EstadoSolicitud }>;
+  permisos: { puedeCancelar: boolean; puedeResolver: boolean; puedePagar: boolean };
+}
+
+export interface FiltroSolicitudes {
+  page?: number;
+  pageSize?: number;
+  tipo?: TipoSolicitud;
+  estado?: EstadoSolicitud;
+  bandeja?: 'PENDIENTES' | 'POR_PAGAR';
+  userId?: string;
+  q?: string;
+  desde?: string;
+  hasta?: string;
+}
+
+export interface PaginaSolicitudes {
+  total: number;
+  page: number;
+  pageSize: number;
+  items: SolicitudApi[];
+  resumen?: { pendientes: number; porPagar: number };
+}
+
+export interface CrearSolicitud {
+  tipo: TipoSolicitud;
+  permisoTipo?: string;
+  desde?: string;
+  hasta?: string;
+  dias?: number;
+  monto?: number;
+  motivo?: string;
+  adjuntos?: Array<{ url: string; nombre: string }>;
+}
+
+export interface PaginaComunicados {
+  total: number;
+  page: number;
+  pageSize: number;
+  items: ComunicadoApi[];
+}
+
 /** Cliente de RRHH: ubicaciones, timbradas y tareas del personal. */
 @Injectable({ providedIn: 'root' })
 export class RrhhService {
@@ -228,6 +325,53 @@ export class RrhhService {
 
   private post<T>(ruta: string, cuerpo: object = {}): Observable<T> {
     return this.http.post<T>(apiUrl(`${this.base}/${ruta}`), cuerpo);
+  }
+
+  // ───────────── Solicitudes: las pide cualquier persona; las gestionan Talento Humano, Admin y Super Admin ─────────────
+
+  private solicitud<T>(ruta: string, cuerpo: object = {}): Observable<T> {
+    return this.http.post<T>(apiUrl(`${this.base}/solicitudes/${ruta}`), cuerpo);
+  }
+
+  crearSolicitud(datos: CrearSolicitud): Observable<SolicitudDetalleApi> { return this.solicitud('crear', datos); }
+  misSolicitudes(filtro: FiltroSolicitudes = {}): Observable<PaginaSolicitudes> { return this.solicitud('mias', filtro); }
+  gestionSolicitudes(filtro: FiltroSolicitudes = {}): Observable<PaginaSolicitudes> { return this.solicitud('gestion', filtro); }
+  detalleSolicitud(id: string): Observable<SolicitudDetalleApi> { return this.solicitud('detalle', { id }); }
+  cancelarSolicitud(id: string): Observable<SolicitudDetalleApi> { return this.solicitud('cancelar', { id }); }
+  aprobarSolicitud(datos: { id: string; comentario?: string; montoAprobado?: number; tratamiento?: string }): Observable<SolicitudDetalleApi> { return this.solicitud('aprobar', datos); }
+  rechazarSolicitud(id: string, motivo: string): Observable<SolicitudDetalleApi> { return this.solicitud('rechazar', { id, motivo }); }
+  pagarSolicitud(datos: { id: string; fechaPago?: string; nota?: string; evidencias: Array<{ url: string; nombre: string }> }): Observable<SolicitudDetalleApi> { return this.solicitud('pagar', datos); }
+  exportarSolicitudes(filtro: FiltroSolicitudes = {}): Observable<{ filas: SolicitudApi[]; truncado: boolean }> { return this.solicitud('exportar', filtro); }
+
+  // ───────────── Comunicaciones: las ve todo el personal; publican Talento Humano, Admin y Super Admin ─────────────
+
+  comunicados(page = 1, pageSize = 20): Observable<PaginaComunicados> {
+    return this.post('comunicados/list', { page, pageSize });
+  }
+
+  personalComunicados(): Observable<PersonaAsignable[]> {
+    return this.post('comunicados/personal');
+  }
+
+  crearComunicado(datos: { titulo: string; mensaje: string; paraTodos: boolean; userIds?: string[]; agenciaIds?: string[]; regionIds?: string[]; roles?: string[]; imagenUrl?: string }): Observable<{ id: string; numero: number; notificados: number }> {
+    return this.post('comunicados/create', datos);
+  }
+
+  opcionesComunicados(): Observable<{ agencias: Array<{ id: string; nombre: string }>; regiones: Array<{ id: string; nombre: string }>; roles: string[] }> {
+    return this.post('comunicados/opciones');
+  }
+
+  /** Comunicados que le llegan a la persona y cuyo aviso emergente aún no vio. */
+  pendientesComunicados(): Observable<ComunicadoApi[]> {
+    return this.post('comunicados/pendientes');
+  }
+
+  vistoComunicados(ids: string[]): Observable<{ success: boolean }> {
+    return this.post('comunicados/visto', { ids });
+  }
+
+  eliminarComunicado(id: string): Observable<{ success: boolean }> {
+    return this.post('comunicados/delete', { id });
   }
 
   // ───────────────────────── Ubicaciones ─────────────────────────
