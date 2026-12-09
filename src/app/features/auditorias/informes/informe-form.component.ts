@@ -438,15 +438,16 @@ const aLocal = (iso: string) => {
         <div class="sticky bottom-0 -mx-1 px-1 py-3 bg-slate-50/95 backdrop-blur flex flex-wrap items-center justify-between gap-2">
           <button type="button" class="btn btn-secondary min-h-11" (click)="irA(paso - 1)" [disabled]="paso === 1"><i-lucide name="arrow-left" class="w-4 h-4" aria-hidden="true"></i-lucide> Anterior</button>
           <div class="flex flex-wrap items-center gap-2">
+            @if (editable && estadoAuto) { <span class="text-[11px] text-slate-500 max-w-[14rem]" role="status">{{ estadoAuto }}</span> }
             @if (editable) {
               <button type="button" class="btn btn-secondary min-h-11" (click)="guardar()" [disabled]="guardando">
                 <i-lucide name="save" class="w-4 h-4" aria-hidden="true"></i-lucide> {{ guardando ? 'Guardando…' : 'Guardar borrador' }}
               </button>
             }
             @if (paso < pasos.length) {
-              <button type="button" class="btn btn-primary min-h-11" (click)="siguiente()" [disabled]="validando">Siguiente <i-lucide name="arrow-right" class="w-4 h-4" aria-hidden="true"></i-lucide></button>
+              <button type="button" class="btn btn-primary min-h-11" (click)="siguiente()" [disabled]="!!mensajeOcupado">Siguiente <i-lucide name="arrow-right" class="w-4 h-4" aria-hidden="true"></i-lucide></button>
             } @else if (editable) {
-              <button type="button" class="btn btn-cta min-h-11" (click)="guardarDefinitivo()" [disabled]="guardando || faltantes.length > 0">
+              <button type="button" class="btn btn-cta min-h-11" (click)="guardarDefinitivo()" [disabled]="!!mensajeOcupado || faltantes.length > 0">
                 <i-lucide name="lock" class="w-4 h-4" aria-hidden="true"></i-lucide> Guardar informe
               </button>
             }
@@ -462,6 +463,19 @@ const aLocal = (iso: string) => {
           [nombreInicial]="nombreDe(firmando)"
           (cancelar)="firmando = null"
           (firmada)="registrarFirma($event)"></app-firma-modal>
+      }
+
+      <!-- Mientras se guarda, se firma o se valida, nada se puede tocar: así un doble toque no duplica el informe ni la firma. -->
+      @if (mensajeOcupado) {
+        <div class="fixed inset-0 z-[11000] bg-slate-900/60 backdrop-blur-[1px] flex items-center justify-center p-4 cursor-wait" role="alertdialog" aria-modal="true" aria-live="assertive" aria-busy="true" aria-label="Procesando">
+          <div class="bg-white rounded-2xl shadow-2xl px-6 py-5 flex items-center gap-4 max-w-sm">
+            <i-lucide name="loader" class="w-7 h-7 text-easydry-blue animate-spin shrink-0" aria-hidden="true"></i-lucide>
+            <div>
+              <p class="font-extrabold text-slate-900">{{ mensajeOcupado }}</p>
+              <p class="text-xs text-slate-500 mt-0.5">Espera un momento, no cierres ni recargues la página.</p>
+            </div>
+          </div>
+        </div>
       }
     </div>
   `,
@@ -515,6 +529,22 @@ export class InformeFormComponent implements OnInit, OnDestroy {
   validando = false;
   /** Firma que se está capturando en el modal. */
   firmando: FirmaInforme | null = null;
+  /** La firma capturada se está enviando al servidor. */
+  firmandoEnCurso = false;
+  /** Ya se confirmó «Guardar informe» y se está guardando de forma definitiva. */
+  guardandoDefinitivo = false;
+  /** Se está mostrando la pregunta de confirmación de «Guardar informe» (evita abrirla dos veces). */
+  private confirmandoDefinitivo = false;
+
+  /** Qué se está haciendo en el servidor ahora mismo; vacío si nada. Mientras haya texto, la pantalla queda bloqueada. */
+  get mensajeOcupado(): string {
+    if (this.guardandoDefinitivo) return 'Guardando el informe…';
+    if (this.firmandoEnCurso) return 'Guardando la firma…';
+    if (this.validando) return 'Validando el sello…';
+    if (this.generando) return 'Generando el PDF…';
+    if (this.guardando) return 'Guardando el borrador…';
+    return '';
+  }
 
   form = this.formularioVacio();
 
@@ -627,6 +657,9 @@ export class InformeFormComponent implements OnInit, OnDestroy {
   ngOnDestroy(): void {
     this.guardarCopiaLocal();
     clearInterval(this.relojCopia);
+    clearInterval(this.relojAuto);
+    void this.autoguardar(true);
+    document.removeEventListener('visibilitychange', this.alOcultar);
     document.removeEventListener('visibilitychange', this.guardarCopiaLocal);
     window.removeEventListener('pagehide', this.guardarCopiaLocal);
   }
@@ -639,6 +672,34 @@ export class InformeFormComponent implements OnInit, OnDestroy {
   /** El formulario tal como se abrió o se guardó por última vez: si sigue igual, no hay nada que copiar. */
   private formularioLimpio = '';
   private relojCopia?: ReturnType<typeof setInterval>;
+  private relojAuto?: ReturnType<typeof setInterval>;
+  /** Texto bajo los botones: cuándo se guardó solo el borrador por última vez. */
+  estadoAuto = '';
+  /** Ticks de espera tras un fallo del guardado automático, para no insistir cada pocos segundos. */
+  private pausaAuto = 0;
+
+  private readonly alOcultar = (): void => { if (document.visibilityState === 'hidden') void this.autoguardar(true); };
+
+  /**
+   * Guarda el borrador solo, sin que el usuario toque nada: en cuanto elige la agencia y cambia algo se crea el borrador en el
+   * servidor y después se actualiza cada pocos segundos. No bloquea la pantalla ni reemplaza lo que se está escribiendo.
+   */
+  private async autoguardar(ahora = false): Promise<void> {
+    if (this.pausaAuto > 0 && !ahora) { this.pausaAuto--; return; }
+    if (!this.formularioLimpio || !this.editable || !this.contenidoEditable || !this.form.agenciaId) return;
+    if (this.mensajeOcupado || this.guardadoEnCurso || this.firmando || this.confirmandoDefinitivo) return;
+    if (EvidenciasFotosComponent.subidasEnCurso > 0) return;
+    const cambio = this.detalle ? JSON.stringify(this.payload()) !== this.huellaGuardada : this.estadoFormulario() !== this.formularioLimpio;
+    if (!cambio) return;
+    const ok = await this.guardar(true, true);
+    if (ok) {
+      const h = new Date();
+      this.estadoAuto = `Borrador guardado automáticamente a las ${String(h.getHours()).padStart(2, '0')}:${String(h.getMinutes()).padStart(2, '0')}`;
+    } else {
+      this.estadoAuto = 'No se pudo guardar automáticamente; se volverá a intentar.';
+      this.pausaAuto = 3;
+    }
+  }
 
   private claveCopia(id = this.detalle?.id): string {
     return `easydry_informe_sin_guardar:${this.auth.getCurrentUser()?.id ?? ''}:${id ?? 'nuevo'}`;
@@ -653,6 +714,8 @@ export class InformeFormComponent implements OnInit, OnDestroy {
     if (!this.detalle) this.formularioLimpio = this.estadoFormulario();
     this.restaurarCopiaLocal();
     this.relojCopia = setInterval(this.guardarCopiaLocal, 2000);
+    this.relojAuto = setInterval(() => void this.autoguardar(), 5000);
+    document.addEventListener('visibilitychange', this.alOcultar);
     document.addEventListener('visibilitychange', this.guardarCopiaLocal);
     window.addEventListener('pagehide', this.guardarCopiaLocal);
   }
@@ -769,6 +832,7 @@ export class InformeFormComponent implements OnInit, OnDestroy {
 
   /** «Siguiente»: desde la calificación valida el sello de la agencia (con la contraseña escrita) antes de pasar a las firmas. */
   async siguiente(): Promise<void> {
+    if (this.mensajeOcupado) return;
     if (this.paso === 6 && this.editable) {
       if (this.puedeCalificar && !this.form.calificacion) { this.errorSello = 'Selecciona la calificación del servicio.'; return; }
       if (!this.requiereSello) {
@@ -809,6 +873,7 @@ export class InformeFormComponent implements OnInit, OnDestroy {
   }
 
   async abrirFirma(f: FirmaInforme): Promise<void> {
+    if (this.mensajeOcupado) return;
     // Lo que se haya cambiado en el formulario (por ejemplo, que el jefe no estuvo) se guarda antes de firmar.
     if (!(await this.guardarSiCambio()) || !this.detalle) return;
     if (f.tipo === 'JEFE_TALLER' && this.requiereSello && !this.selloValidado) { this.errorGuardado = 'Primero valida el sello del taller en el paso de calificación.'; return; }
@@ -873,7 +938,8 @@ export class InformeFormComponent implements OnInit, OnDestroy {
 
   async registrarFirma(c: FirmaCapturada): Promise<void> {
     const f = this.firmando;
-    if (!f || !this.detalle) return;
+    if (!f || !this.detalle || this.firmandoEnCurso) return;
+    this.firmandoEnCurso = true;
     try {
       // Solo cambia el estado de las firmas: lo que se haya escrito en el formulario sin guardar no se toca.
       this.detalle = await firstValueFrom(this.api.firmar(this.detalle.id, f.tipo, c.imagen, this.nombreFijo(f) ? undefined : this.nombreDe(f).trim()));
@@ -881,6 +947,8 @@ export class InformeFormComponent implements OnInit, OnDestroy {
       this.firmando = null;
     } catch (e) {
       this.toast.error('No se pudo guardar la firma', mensajeError(e));
+    } finally {
+      this.firmandoEnCurso = false;
     }
   }
 
@@ -916,23 +984,40 @@ export class InformeFormComponent implements OnInit, OnDestroy {
     };
   }
 
-  async guardar(silencioso = false): Promise<boolean> {
-    this.errorGuardado = '';
+  /** Si ya hay un guardado en marcha, quien lo pida de nuevo espera ese mismo: nunca se manda dos veces (crearía dos informes). */
+  private guardadoEnCurso: Promise<boolean> | null = null;
+
+  guardar(silencioso = false, automatico = false): Promise<boolean> {
+    this.guardadoEnCurso ??= this.ejecutarGuardado(silencioso, automatico).finally(() => { this.guardadoEnCurso = null; });
+    return this.guardadoEnCurso;
+  }
+
+  private async ejecutarGuardado(silencioso: boolean, automatico: boolean): Promise<boolean> {
+    if (!automatico) this.errorGuardado = '';
     if (EvidenciasFotosComponent.subidasEnCurso > 0) {
-      this.errorGuardado = 'Se están subiendo fotos. Espera a que terminen para guardar.';
+      if (!automatico) this.errorGuardado = 'Se están subiendo fotos. Espera a que terminen para guardar.';
       return false;
     }
     if (!this.form.agenciaId) {
+      if (automatico) return false;
       this.errorGuardado = 'Elige la agencia inspeccionada para guardar el borrador (paso 1).';
       this.irA(1);
       return false;
     }
-    this.guardando = true;
+    if (!automatico) this.guardando = true;
     try {
       const datos = this.payload();
+      const instantanea = this.estadoFormulario();
       const d = await firstValueFrom(this.detalle ? this.api.actualizar(datos) : this.api.crear(datos));
       const eraNuevo = !this.detalle;
-      this.aplicar(d);
+      if (automatico) {
+        // Sin reemplazar el formulario: el usuario puede seguir escribiendo mientras tanto.
+        this.detalle = d;
+        this.huellaGuardada = JSON.stringify({ id: d.id, ...datos });
+        this.formularioLimpio = instantanea;
+      } else {
+        this.aplicar(d);
+      }
       // Ya está en el servidor: se borra la copia local.
       this.recuperado = false;
       localStorage.removeItem(this.claveCopia());
@@ -950,10 +1035,10 @@ export class InformeFormComponent implements OnInit, OnDestroy {
       if (!silencioso) this.toast.success('Borrador guardado', `${d.numero} se guardó correctamente.`);
       return true;
     } catch (e) {
-      this.errorGuardado = mensajeError(e, 'No se pudo guardar el borrador.');
+      if (!automatico) this.errorGuardado = mensajeError(e, 'No se pudo guardar el borrador.');
       return false;
     } finally {
-      this.guardando = false;
+      if (!automatico) this.guardando = false;
     }
   }
 
@@ -964,31 +1049,44 @@ export class InformeFormComponent implements OnInit, OnDestroy {
 
   /** Guarda el informe de forma definitiva: desde ahí ya no se puede modificar. */
   async guardarDefinitivo(): Promise<void> {
-    if (this.faltantes.length) return;
-    const ok = await this.confirmar.pedir({
+    if (this.faltantes.length || this.confirmandoDefinitivo || this.mensajeOcupado) return;
+    this.confirmandoDefinitivo = true;
+    let ok: boolean;
+    try {
+      ok = await this.confirmar.pedir({
       titulo: 'Guardar informe',
       mensaje: 'Al guardar el informe ya no se podrá modificar y quedará pendiente de aprobación: un Admin o Super Admin lo aprueba y firma la recepción. ¿Quieres guardarlo?',
       textoConfirmar: 'Guardar informe',
       icono: 'lock',
-    });
+      });
+    } finally {
+      this.confirmandoDefinitivo = false;
+    }
     if (!ok) return;
-    if (!(await this.guardar(true)) || !this.detalle) return;
-    if (this.faltantes.length) { this.errorGuardado = `Antes de guardar el informe completa: ${this.faltantes.join(', ')}.`; return; }
-    this.guardando = true;
+    this.guardandoDefinitivo = true;
     try {
-      const d = await firstValueFrom(this.api.guardar(this.detalle.id));
+      if (!(await this.guardar(true)) || !this.detalle) return;
+      if (this.faltantes.length) { this.errorGuardado = `Antes de guardar el informe completa: ${this.faltantes.join(', ')}.`; return; }
+      await this.finalizarInforme(this.detalle.id);
+    } finally {
+      this.guardandoDefinitivo = false;
+    }
+  }
+
+  private async finalizarInforme(id: string): Promise<void> {
+    try {
+      const d = await firstValueFrom(this.api.guardar(id));
       this.toast.success('Informe guardado', `${d.numero} quedó guardado y pendiente de aprobación.`);
       const tareas = d.planes.filter((p) => p.responsableId).length;
       if (tareas) this.toast.info('Tareas asignadas (RRHH)', `${tareas} tarea${tareas === 1 ? '' : 's'} creada${tareas === 1 ? '' : 's'} desde los planes de acción.`);
       void this.router.navigate(['/informes-inspeccion', d.id]);
     } catch (e) {
       this.errorGuardado = mensajeError(e, 'No se pudo guardar el informe.');
-    } finally {
-      this.guardando = false;
     }
   }
 
   async vistaPdf(): Promise<void> {
+    if (this.mensajeOcupado) return;
     if (!(await this.guardarSiCambio()) || !this.detalle) return;
     this.generando = true;
     try {

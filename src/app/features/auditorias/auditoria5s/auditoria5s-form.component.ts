@@ -264,6 +264,7 @@ interface Respuesta {
             <div class="flex flex-wrap items-center gap-2">
               @if (editable) {
                 <button type="button" class="btn btn-secondary min-h-11" (click)="guardar()" [disabled]="guardando"><i-lucide name="save" class="w-4 h-4" aria-hidden="true"></i-lucide> {{ guardando ? 'Guardando…' : 'Guardar borrador' }}</button>
+                @if (estadoAuto) { <span class="text-[11px] text-slate-500" role="status">{{ estadoAuto }}</span> }
               }
               @if (seccion < 6) {
                 <button type="button" class="btn btn-primary min-h-11" (click)="irA(seccion + 1)">Siguiente <i-lucide name="arrow-right" class="w-4 h-4" aria-hidden="true"></i-lucide></button>
@@ -342,10 +343,43 @@ export class Auditoria5sFormComponent implements OnInit, OnDestroy {
 
   ngOnInit(): void {
     this.sub = this.route.paramMap.subscribe((p) => void this.cargar(p.get('id')));
+    this.relojAuto = setInterval(() => void this.autoguardar(), 5000);
+    document.addEventListener('visibilitychange', this.alOcultar);
   }
 
   ngOnDestroy(): void {
     this.sub?.unsubscribe();
+    clearInterval(this.relojAuto);
+    document.removeEventListener('visibilitychange', this.alOcultar);
+    void this.autoguardar(true);
+  }
+
+  // Guardado automático: la auditoría ya existe como borrador en el servidor desde que se crea; lo que se va puntuando y
+  // escribiendo se envía solo cada pocos segundos, sin bloquear la pantalla ni reemplazar lo que se está escribiendo.
+  private relojAuto?: ReturnType<typeof setInterval>;
+  private huellaGuardada = '';
+  private autoEnCurso: Promise<boolean> | null = null;
+  private pausaAuto = 0;
+  estadoAuto = '';
+  private readonly alOcultar = (): void => { if (document.visibilityState === 'hidden') void this.autoguardar(true); };
+
+  private async autoguardar(ahora = false): Promise<void> {
+    if (this.pausaAuto > 0 && !ahora) { this.pausaAuto--; return; }
+    if (this.cargando || !this.detalle || !this.editable || !this.agenciaId || this.guardando || this.autoEnCurso) return;
+    if (EvidenciasFotosComponent.subidasEnCurso > 0) return;
+    const datos = this.payload();
+    const huella = JSON.stringify(datos);
+    if (huella === this.huellaGuardada) return;
+    this.autoEnCurso = firstValueFrom(this.api.actualizar(datos)).then(() => { this.huellaGuardada = huella; return true; }, () => false);
+    const ok = await this.autoEnCurso;
+    this.autoEnCurso = null;
+    if (ok) {
+      const h = new Date();
+      this.estadoAuto = `Borrador guardado automáticamente a las ${String(h.getHours()).padStart(2, '0')}:${String(h.getMinutes()).padStart(2, '0')}`;
+    } else {
+      this.estadoAuto = 'No se pudo guardar automáticamente; se volverá a intentar.';
+      this.pausaAuto = 3;
+    }
   }
 
   private async cargar(id: string | null): Promise<void> {
@@ -393,6 +427,7 @@ export class Auditoria5sFormComponent implements OnInit, OnDestroy {
       fotos: [...c.fotos],
       abierto: false,
     } as Respuesta]));
+    this.huellaGuardada = JSON.stringify(this.payload());
   }
 
   /** Al elegir la agencia se marca solo su líder como responsable, salvo que ya hayas escrito a otra persona. */
@@ -501,6 +536,7 @@ export class Auditoria5sFormComponent implements OnInit, OnDestroy {
   async guardar(silencioso = false): Promise<boolean> {
     this.errorGuardado = '';
     if (!this.detalle) return false;
+    if (this.autoEnCurso) await this.autoEnCurso;
     if (EvidenciasFotosComponent.subidasEnCurso > 0) {
       this.errorGuardado = 'Se están subiendo fotos. Espera a que terminen para guardar.';
       return false;
