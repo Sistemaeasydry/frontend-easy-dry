@@ -1867,6 +1867,8 @@ export class UsuariosComponent implements OnInit, OnDestroy {
   /** Agencia con la que se abrió la edición, para saber si cambia (y pedir el motivo). */
   agenciaOriginalForm = '';
   get cambiaAgenciaForm(): boolean {
+    // El Asistente de Bodega no tiene agencia: su "agencia" es solo el nombre de la bodega elegida, así que no pide motivo.
+    if (this.esAsistenteBodegaRol(this.usuarioForm.rol)) return false;
     return !!this.editandoUsuario && (this.usuarioForm.agencia || '') !== (this.agenciaOriginalForm || '');
   }
 
