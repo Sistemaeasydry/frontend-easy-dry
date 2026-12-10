@@ -310,7 +310,7 @@ const aDia = (d: Date): string => {
               </span>
             </div>
           }
-          <p class="text-[11px] text-slate-500">«Sin marca» es un día de trabajo sin ninguna timbrada; puede deberse a un permiso o a vacaciones, que este módulo aún no registra. «Incompleto» es un día con una sola marca: no se calculan horas. Al contar las horas, una marca dentro de ±{{ ajuste?.toleranciaMin ?? 10 }} min vale como la hora exacta del horario. Las horas programadas son las del horario de ese día; las horas extras son el tiempo marcado después de la hora de salida. «Salió con permiso» deja de contar horas desde la hora del permiso: si no regresó no debe timbrar la salida; si regresó, el tiempo fuera se descuenta y sí debe timbrarla.</p>
+          <p class="text-[11px] text-slate-500">«Sin marca» es un día de trabajo sin ninguna timbrada; puede deberse a un permiso o a vacaciones, que este módulo aún no registra. «Incompleto» es un día con una sola marca: no se calculan horas. Al contar las horas, una marca dentro de ±{{ ajuste?.toleranciaMin ?? 10 }} min vale como la hora exacta del horario. A todos se les descuenta 1 hora de almuerzo (de 13:00 a 14:00): un horario de 08:00 a 17:00 son 8 horas. Las horas programadas son las del horario de ese día, sin el almuerzo; las horas extras son el tiempo marcado después de la hora de salida. «Salió con permiso» deja de contar horas desde la hora del permiso: si no regresó no debe timbrar la salida; si regresó, el tiempo fuera se descuenta y sí debe timbrarla.</p>
         </section>
       }
 
