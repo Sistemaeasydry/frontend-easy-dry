@@ -10,6 +10,7 @@ import { AjusteHorarioApi, EstadoTimbrada, EvaluacionDiaApi, HorarioPersonaApi, 
 import { FiltroPersonal, RrhhFiltroPersonalComponent, pasaFiltroPersonal, sinFiltroPersonal } from './rrhh-filtro-personal.component';
 import { ESTADOS_NOVEDAD, ETIQUETA_ESTADO_DIA, ETIQUETA_PUNTUALIDAD, ETIQUETA_PUNTUALIDAD_SALIDA, FILTROS_DIA, pasaFiltroDia, type FiltroDia, contarPuntualidad, type ConteoPuntualidad, ETIQUETA_VERIFICACION, FilaDia, ZONA_ECUADOR, filasDelRango, resumenSemana, textoHorasMinutos } from './rrhh.modelos';
 import { RrhhHorariosComponent } from './rrhh-horarios.component';
+import { RrhhPermisoSalidaModalComponent, SolicitudPermiso } from './rrhh-permiso-salida-modal.component';
 import { MarcaElegida, RrhhHistorialComponent, RrhhMarcaCeldaComponent, RrhhMarcaDetalleComponent } from './rrhh-marcas.component';
 import { exportarCumplimientoExcel, exportarCumplimientoPdf } from './rrhh-horarios-export';
 
@@ -39,7 +40,7 @@ const aDia = (d: Date): string => {
 @Component({
   selector: 'app-rrhh-timbradas',
   standalone: true,
-  imports: [RrhhHistorialComponent, RrhhMarcaCeldaComponent, RrhhMarcaDetalleComponent, RrhhFiltroPersonalComponent, CommonModule, FormsModule, LucideAngularModule, ModalComponent, RrhhHorariosComponent],
+  imports: [RrhhHistorialComponent, RrhhMarcaCeldaComponent, RrhhMarcaDetalleComponent, RrhhFiltroPersonalComponent, CommonModule, FormsModule, LucideAngularModule, ModalComponent, RrhhHorariosComponent, RrhhPermisoSalidaModalComponent],
   template: `
     <div class="space-y-5 animate-fade-in">
       <div class="bg-white p-6 rounded-2xl border border-slate-100 shadow-easydry">
@@ -88,6 +89,9 @@ const aDia = (d: Date): string => {
                   @else { Solo puedes timbrar dentro de tu {{ estado.modo === 'BODEGA' ? 'bodega' : 'agencia' }}: debes estar a {{ estado.radioM }} m o menos. }
                   El GPS debe tener una precisión de {{ estado.precisionMaxM }} m o mejor.
                 </p>
+                @for (p of estado.permisosSalida; track p.id) {
+                  <p class="rounded-lg border border-sky-200 bg-sky-50 text-sky-900 p-2 font-semibold">Salida con permiso: {{ p.desde }} → {{ p.hasta ?? 'sin regreso' }}</p>
+                }
                 @if (estado.marcasHoy.length) {
                   <p class="pt-1 font-bold text-slate-700">Hoy ya marcaste:
                     @for (m of estado.marcasHoy; track m.id) { <span class="badge badge-ok ml-1">{{ m.tipo === 'ENTRADA' ? 'Entrada' : 'Salida' }} {{ m.marcadaEn | date:'HH:mm':zona }}</span> }
@@ -254,7 +258,7 @@ const aDia = (d: Date): string => {
           <div class="overflow-x-auto">
             <table class="w-full text-sm">
               <thead><tr class="text-left text-xs text-slate-500 border-b border-slate-200">
-                <th class="py-2 pr-3 font-bold">Fecha</th><th class="py-2 pr-3 font-bold">Persona</th><th class="py-2 pr-3 font-bold">Horario</th><th class="py-2 pr-3 font-bold">Entrada</th><th class="py-2 pr-3 font-bold">Salida</th><th class="py-2 pr-3 font-bold">Horas programadas</th><th class="py-2 pr-3 font-bold">Horas trabajadas</th><th class="py-2 pr-3 font-bold">Horas extras</th><th class="py-2 font-bold">Estado</th>
+                <th class="py-2 pr-3 font-bold">Fecha</th><th class="py-2 pr-3 font-bold">Persona</th><th class="py-2 pr-3 font-bold">Horario</th><th class="py-2 pr-3 font-bold">Entrada</th><th class="py-2 pr-3 font-bold">Salida</th><th class="py-2 pr-3 font-bold">Horas programadas</th><th class="py-2 pr-3 font-bold">Horas trabajadas</th><th class="py-2 pr-3 font-bold">Horas extras</th><th class="py-2 pr-3 font-bold">Permiso de salida</th><th class="py-2 font-bold">Estado</th>
               </tr></thead>
               <tbody>
                 @for (d of filasPagina; track d.dia + d.userId) {
@@ -267,13 +271,32 @@ const aDia = (d: Date): string => {
                     <td class="py-2 pr-3 font-mono">{{ d.horasProgramadas !== null ? (d.horasProgramadas | number:'1.1-2') + ' h' : '—' }}</td>
                     <td class="py-2 pr-3 font-mono">{{ d.horasReales !== null ? (d.horasReales | number:'1.1-2') + ' h' : '—' }}</td>
                     <td class="py-2 pr-3 font-mono">{{ d.minutosDespuesSalida !== null ? horasMinutos(d.minutosDespuesSalida) : '—' }}</td>
+                    <td class="py-2 pr-3 text-xs">
+                      @for (p of permisosDe(d); track p.id ?? p.desde) {
+                        <p class="whitespace-nowrap font-mono">{{ p.desde }} → {{ p.hasta ?? 'sin regreso' }}
+                          @if (puedePermisos && d.dia === hoy && p.id && !d.salida) { <button type="button" class="ml-1 text-rose-700 font-sans font-bold hover:underline" (click)="abrirPermiso('anular', d, p.id)" [attr.aria-label]="'Anular el permiso de ' + d.persona">Anular</button> }
+                        </p>
+                      }
+                      @if (puedePermisos && d.dia === hoy) {
+                        @let abierto = permisoAbierto(d);
+                        @if (!d.entrada) {
+                          <span class="text-slate-400">Sin entrada hoy</span>
+                        } @else if (d.salida) {
+                          <span class="text-slate-400">Ya marcó su salida</span>
+                        } @else if (abierto) {
+                          <button type="button" class="btn btn-secondary btn-sm whitespace-nowrap mt-1" (click)="abrirPermiso('regreso', d, abierto.id!)">Fin de permiso</button>
+                        } @else {
+                          <button type="button" class="btn btn-secondary btn-sm whitespace-nowrap mt-1" (click)="abrirPermiso('salida', d)">Salió con permiso</button>
+                        }
+                      }
+                    </td>
                     <td class="py-2">
                       <span class="badge" [ngClass]="etiqueta(d.estado).clase">{{ etiqueta(d.estado).nombre }}</span>
                       @if (d.observaciones.length > 1) { <span class="block text-[11px] text-slate-500">{{ observaciones(d) }}</span> }
                     </td>
                   </tr>
                 } @empty {
-                  <tr><td colspan="9" class="py-8 text-center text-sm text-slate-500">{{ cargandoEquipo ? 'Cargando…' : 'No hay días con esos filtros.' }}</td></tr>
+                  <tr><td colspan="10" class="py-8 text-center text-sm text-slate-500">{{ cargandoEquipo ? 'Cargando…' : 'No hay días con esos filtros.' }}</td></tr>
                 }
               </tbody>
             </table>
@@ -287,11 +310,13 @@ const aDia = (d: Date): string => {
               </span>
             </div>
           }
-          <p class="text-[11px] text-slate-500">«Sin marca» es un día de trabajo sin ninguna timbrada; puede deberse a un permiso o a vacaciones, que este módulo aún no registra. «Incompleto» es un día con una sola marca: no se calculan horas. Al contar las horas, una marca dentro de ±{{ ajuste?.toleranciaMin ?? 10 }} min vale como la hora exacta del horario. Las horas programadas son las del horario de ese día; las horas extras son el tiempo marcado después de la hora de salida.</p>
+          <p class="text-[11px] text-slate-500">«Sin marca» es un día de trabajo sin ninguna timbrada; puede deberse a un permiso o a vacaciones, que este módulo aún no registra. «Incompleto» es un día con una sola marca: no se calculan horas. Al contar las horas, una marca dentro de ±{{ ajuste?.toleranciaMin ?? 10 }} min vale como la hora exacta del horario. Las horas programadas son las del horario de ese día; las horas extras son el tiempo marcado después de la hora de salida. «Salió con permiso» deja de contar horas desde la hora del permiso: si no regresó no debe timbrar la salida; si regresó, el tiempo fuera se descuenta y sí debe timbrarla.</p>
         </section>
       }
 
       @if (pestana === 'horarios' && verEquipo) { <app-rrhh-horarios></app-rrhh-horarios> }
+
+      <app-rrhh-permiso-salida-modal [solicitud]="permiso" (cerrado)="permiso = null" (guardado)="permiso = null; cargarEquipo()"></app-rrhh-permiso-salida-modal>
 
       <app-modal [isOpen]="!!historialDe" [title]="historialDe ? 'Historial · ' + historialDe.persona : ''" icon="history" size="xl" (close)="historialDe = null">
         @if (historialDe) {
@@ -352,6 +377,10 @@ export class RrhhTimbradasComponent implements OnInit, OnDestroy {
   evaluacionEquipo: EvaluacionDiaApi[] = [];
   personas: PersonaEquipo[] = [];
 
+  puedePermisos = false;
+  readonly hoy = aDia(new Date());
+  permiso: SolicitudPermiso | null = null;
+
   elegida: MarcaElegida | null = null;
   historialDe: { userId: string; persona: string } | null = null;
 
@@ -363,6 +392,7 @@ export class RrhhTimbradasComponent implements OnInit, OnDestroy {
   ngOnInit(): void {
     this.verMarcar = this.auth.puede('rrhh.timbrar');
     this.verEquipo = this.auth.puede('rrhh.timbradas.ver');
+    this.puedePermisos = this.auth.puede('rrhh-timbradas.equipo.permisos');
     this.pestana = this.verMarcar ? 'marcar' : 'equipo';
     if (this.verMarcar) { this.cargarEstado(); this.cargarMias(); this.cargarHorario(); }
     if (this.verEquipo) this.cargarEquipo();
@@ -441,6 +471,16 @@ export class RrhhTimbradasComponent implements OnInit, OnDestroy {
       next: (r) => { this.marcasEquipo = r.filas; this.personas = r.personas; this.evaluacionEquipo = r.evaluacion; this.cargandoEquipo = false; },
       error: () => { this.cargandoEquipo = false; },
     });
+  }
+
+  // ───────────────────────── Salida con permiso ─────────────────────────
+
+  /** Tolera respuestas de un servidor que aún no trae los permisos. */
+  permisosDe(d: FilaDia) { return d.permisos ?? []; }
+  permisoAbierto(d: FilaDia) { return this.permisosDe(d).find((p) => !p.hasta) ?? null; }
+
+  abrirPermiso(modo: SolicitudPermiso['modo'], fila: FilaDia, permisoId?: string): void {
+    this.permiso = { modo, userId: fila.userId, persona: fila.persona, entrada: fila.entradaReal, permisoId };
   }
 
   // ───────────────────────── Ver una marca ─────────────────────────

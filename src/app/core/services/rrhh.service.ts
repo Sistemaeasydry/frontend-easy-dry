@@ -75,6 +75,8 @@ export interface EstadoTimbrada {
   ventanas: { entrada: { desde: string; hasta: string }; salida: { desde: string; hasta: string } } | null;
   toleranciaMin: number;
   ventanaMin: number;
+  /** Salidas con permiso de hoy: con una sin regreso no puede timbrar su salida. */
+  permisosSalida: PermisoSalidaApi[];
   marcasHoy: Array<{ id: string; tipo: TipoMarca; marcadaEn: string; verificacion: Verificacion; distanciaM: number | null }>;
   /** true si debe mandar su ubicación; si no, basta la foto. */
   exigeUbicacion: boolean;
@@ -133,7 +135,9 @@ export type EstadoDia =
   | 'SIN_HORARIO' | 'DIA_LIBRE' | 'PENDIENTE' | 'EN_CURSO' | 'SIN_MARCA' | 'INCOMPLETO'
   | 'CUMPLE' | 'ATRASO' | 'ENTRADA_TEMPRANA' | 'SALIDA_ANTICIPADA' | 'SALIDA_TARDIA'
   /** Su rol no está obligado a timbrar: ese día no marcó, o marcó y solo se muestra la hora. */
-  | 'NO_OBLIGATORIO' | 'REGISTRADO';
+  | 'NO_OBLIGATORIO' | 'REGISTRADO'
+  /** Salió con permiso y no regresó: no se le exige la salida y el tiempo cuenta hasta la hora del permiso. */
+  | 'CON_PERMISO';
 
 export type Puntualidad = 'A_TIEMPO' | 'MUY_ANTES' | 'ATRASADO';
 
@@ -156,7 +160,13 @@ export interface EvaluacionDiaApi {
   minutosDespuesSalida: number | null;
   /** Horas que marca el horario ese día; null en día libre o sin horario. */
   horasProgramadas: number | null;
+  /** Salidas con permiso del día; `hasta` nulo = no regresó. */
+  permisos: PermisoSalidaApi[];
+  /** Minutos de permiso con regreso, ya descontados de las horas trabajadas. */
+  minutosPermiso: number | null;
 }
+
+export interface PermisoSalidaApi { id: string | null; desde: string; hasta: string | null }
 
 export interface DiaHorario { trabaja: boolean; entrada: string; salida: string }
 /** Siete días, de lunes a domingo. */
@@ -177,7 +187,9 @@ export interface HorarioPersonaApi {
 /** Sábado o domingo que la persona trabaja solo esa vez (el horario semanal no cambia). */
 export interface FinDeSemanaApi { id: string; fecha: string; entrada: string; salida: string; motivo: string; hoy: boolean }
 
-export interface HorarioEquipoApi extends HorarioPersonaApi { id: string; nombre: string; rol: string; departamento?: string | null; nivel?: string | null; finesDeSemana: FinDeSemanaApi[] }
+export interface HorarioEquipoApi extends HorarioPersonaApi { id: string; nombre: string; rol: string; departamento?: string | null; nivel?: string | null; finesDeSemana: FinDeSemanaApi[];
+  /** Lo de hoy: sus marcas y salidas con permiso. */
+  hoy?: { entrada: string | null; salida: string | null; permisos: PermisoSalidaApi[] } }
 
 export interface CambioHorarioApi {
   id: string;
@@ -392,6 +404,18 @@ export class RrhhService {
 
   estadoTimbrada(): Observable<EstadoTimbrada> {
     return this.post('timbradas/estado', { origen: 'WEB' });
+  }
+
+  otorgarPermisoSalida(userId: string, desde: string, motivo?: string): Observable<{ id: string; mensaje: string }> {
+    return this.post('timbradas/permiso-salida/otorgar', { userId, desde, ...(motivo ? { motivo } : {}) });
+  }
+
+  regresoPermisoSalida(id: string, hasta: string): Observable<{ mensaje: string }> {
+    return this.post('timbradas/permiso-salida/regreso', { id, hasta });
+  }
+
+  anularPermisoSalida(id: string): Observable<{ mensaje: string }> {
+    return this.post('timbradas/permiso-salida/anular', { id });
   }
 
   timbrar(datos: DatosTimbrada): Observable<ResultadoTimbrada> {

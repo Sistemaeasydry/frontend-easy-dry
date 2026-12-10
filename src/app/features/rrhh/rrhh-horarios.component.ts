@@ -7,6 +7,7 @@ import { ModalComponent } from '../../shared/components/modal/modal.component';
 import { AuthService } from '../../core/services/auth.service';
 import { AjusteHorarioApi, CambioAjusteApi, CambioHorarioApi, DiaHorario, HorarioEquipoApi, RrhhService } from '../../core/services/rrhh.service';
 import { FiltroPersonal, RrhhFiltroPersonalComponent, pasaFiltroPersonal, sinFiltroPersonal } from './rrhh-filtro-personal.component';
+import { RrhhPermisoSalidaModalComponent, SolicitudPermiso } from './rrhh-permiso-salida-modal.component';
 import { MarcaElegida, RrhhHistorialComponent, RrhhMarcaDetalleComponent } from './rrhh-marcas.component';
 import { FilaDia, NOMBRES_DIA, copiarSemana, filasDelRango, etiquetaDia, problemaDeSemana, proximosFinesDeSemana, resumenSemana, semanasIguales } from './rrhh.modelos';
 
@@ -28,7 +29,7 @@ const haceDias = (dias: number): string => new Date(Date.now() - 5 * 3_600_000 -
 @Component({
   selector: 'app-rrhh-horarios',
   standalone: true,
-  imports: [RrhhHistorialComponent, RrhhMarcaDetalleComponent, RrhhFiltroPersonalComponent, CommonModule, FormsModule, LucideAngularModule, ModalComponent],
+  imports: [RrhhHistorialComponent, RrhhMarcaDetalleComponent, RrhhFiltroPersonalComponent, RrhhPermisoSalidaModalComponent, CommonModule, FormsModule, LucideAngularModule, ModalComponent],
   template: `
     <section class="bg-white rounded-2xl border border-slate-100 shadow-easydry p-5 space-y-4" aria-label="Horarios del personal">
       <div class="flex flex-wrap items-end justify-between gap-3">
@@ -41,15 +42,19 @@ const haceDias = (dias: number): string => new Date(Date.now() - 5 * 3_600_000 -
             </p>
           }
         </div>
+        @if (puedeAjustes) {
+          <button type="button" class="btn btn-secondary" (click)="abrirAjustes()"><i-lucide name="settings" class="w-4 h-4" aria-hidden="true"></i-lucide> Tolerancia</button>
+        }
+      </div>
+
+      <!-- Primero el buscador y debajo los filtros -->
+      <div class="space-y-3">
+        <div class="max-w-xl">
+          <label class="field-label" for="hor-buscar">Buscar</label>
+          <input id="hor-buscar" type="search" class="field w-full" [(ngModel)]="busqueda" placeholder="Nombre o rol">
+        </div>
         <div class="flex flex-wrap items-end gap-3">
           <app-rrhh-filtro-personal [filtro]="filtroPersonal" (filtroChange)="filtroPersonal = $event"></app-rrhh-filtro-personal>
-          <div>
-            <label class="field-label" for="hor-buscar">Buscar</label>
-            <input id="hor-buscar" type="search" class="field" [(ngModel)]="busqueda" placeholder="Nombre o rol">
-          </div>
-          @if (puedeAjustes) {
-            <button type="button" class="btn btn-secondary" (click)="abrirAjustes()"><i-lucide name="settings" class="w-4 h-4" aria-hidden="true"></i-lucide> Tolerancia</button>
-          }
         </div>
       </div>
 
@@ -85,6 +90,13 @@ const haceDias = (dias: number): string => new Date(Date.now() - 5 * 3_600_000 -
                 </td>
                 <td class="py-2 text-right whitespace-nowrap">
                   <button type="button" class="btn btn-secondary btn-sm" (click)="abrirHistorial(p)"><i-lucide name="history" class="w-3.5 h-3.5" aria-hidden="true"></i-lucide> Ver historial</button>
+                  @if (puedePermisos && p.hoy?.entrada && !p.hoy?.salida) {
+                    @if (permisoAbierto(p); as abierto) {
+                      <button type="button" class="btn btn-secondary btn-sm ml-1" (click)="abrirPermiso('regreso', p, abierto.id!)"><i-lucide name="log-in" class="w-3.5 h-3.5" aria-hidden="true"></i-lucide> Fin de permiso</button>
+                    } @else {
+                      <button type="button" class="btn btn-secondary btn-sm ml-1" (click)="abrirPermiso('salida', p)"><i-lucide name="log-out" class="w-3.5 h-3.5" aria-hidden="true"></i-lucide> Permiso</button>
+                    }
+                  }
                   @if (puedeEditar) {
                     <button type="button" class="btn btn-primary btn-sm ml-1" (click)="abrirEditar(p)"><i-lucide name="edit-2" class="w-3.5 h-3.5" aria-hidden="true"></i-lucide> Editar horario</button>
                     <button type="button" class="btn btn-secondary btn-sm ml-1" (click)="abrirFinesDeSemana(p)"><i-lucide name="calendar" class="w-3.5 h-3.5" aria-hidden="true"></i-lucide> Activar fin de semana</button>
@@ -99,6 +111,8 @@ const haceDias = (dias: number): string => new Date(Date.now() - 5 * 3_600_000 -
       </div>
       <p class="text-[11px] text-slate-500">Un día desactivado es un día sin horario: la persona no puede timbrar ese día. Los cambios rigen desde mañana y los días anteriores no se modifican.</p>
     </section>
+
+    <app-rrhh-permiso-salida-modal [solicitud]="permiso" (cerrado)="permiso = null" (guardado)="permiso = null; cargar()"></app-rrhh-permiso-salida-modal>
 
     <!-- Editar el horario de una persona -->
     <app-modal [isOpen]="!!editando" [title]="editando ? 'Editar horario · ' + editando.nombre : ''" icon="clock" size="lg" (close)="cerrarEditar()">
@@ -274,6 +288,8 @@ export class RrhhHorariosComponent implements OnInit {
 
   puedeEditar = false;
   puedeAjustes = false;
+  puedePermisos = false;
+  permiso: SolicitudPermiso | null = null;
 
   editando: HorarioEquipoApi | null = null;
   form: DiaHorario[] = [];
@@ -312,7 +328,14 @@ export class RrhhHorariosComponent implements OnInit {
   ngOnInit(): void {
     this.puedeEditar = this.auth.puede('rrhh-timbradas.horarios.editar') || this.auth.puede('rrhh.horarios.gestionar');
     this.puedeAjustes = this.auth.puede('rrhh-timbradas.horarios.ajustes') || this.auth.puede('rrhh.horarios.gestionar');
+    this.puedePermisos = this.auth.puede('rrhh-timbradas.equipo.permisos');
     this.cargar();
+  }
+
+  permisoAbierto(p: HorarioEquipoApi) { return p.hoy?.permisos.find((x) => !x.hasta) ?? null; }
+
+  abrirPermiso(modo: SolicitudPermiso['modo'], p: HorarioEquipoApi, permisoId?: string): void {
+    this.permiso = { modo, userId: p.id, persona: p.nombre, entrada: p.hoy?.entrada, permisoId };
   }
 
   get visibles(): HorarioEquipoApi[] {

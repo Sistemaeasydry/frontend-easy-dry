@@ -166,6 +166,7 @@ export const ETIQUETA_ESTADO_DIA: Record<EstadoDia, { nombre: string; clase: str
   SIN_HORARIO: { nombre: 'Sin horario', clase: 'badge-neutral' },
   NO_OBLIGATORIO: { nombre: 'No obligatorio timbrar', clase: 'badge-neutral' },
   REGISTRADO: { nombre: 'Registrado', clase: 'badge-info' },
+  CON_PERMISO: { nombre: 'Salió con permiso', clase: 'badge-info' },
 };
 
 export const ETIQUETA_PUNTUALIDAD: Record<Puntualidad, { nombre: string; clase: string }> = {
