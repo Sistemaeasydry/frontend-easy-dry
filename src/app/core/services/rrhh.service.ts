@@ -72,6 +72,8 @@ export interface EstadoTimbrada {
   /** Por qué no puede timbrar ahora (día libre o fuera de la ventana del horario). */
   motivoBloqueo: string | null;
   horario: { trabaja: boolean; entrada: string; salida: string };
+  /** Entrada del horario antes de que un permiso aprobado la moviera (la entrada de hoy ya viene movida en `horario`); null si no hay permiso. */
+  entradaOriginal?: string | null;
   ventanas: { entrada: { desde: string; hasta: string }; salida: { desde: string; hasta: string } } | null;
   toleranciaMin: number;
   ventanaMin: number;

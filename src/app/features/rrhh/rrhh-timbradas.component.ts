@@ -76,6 +76,7 @@ const aDia = (d: Date): string => {
                   <p>Para tu rol timbrar <strong>no es obligatorio</strong>: se registra la hora y si marcaste antes de tu horario ({{ estado.horario.entrada }} a {{ estado.horario.salida }}).</p>
                 } @else if (estado.horario.trabaja && estado.ventanas) {
                   <p>Tu horario de hoy: <strong>{{ estado.horario.entrada }} a {{ estado.horario.salida }}</strong>. Tienes {{ estado.toleranciaMin }} min antes y después de cada hora para estar a tiempo.</p>
+                  @if (estado.entradaOriginal) { <p class="text-emerald-700 font-semibold">Tienes un permiso aprobado: tu entrada de hoy pasó de {{ estado.entradaOriginal }} a {{ estado.horario.entrada }}. No debes timbrar a las {{ estado.entradaOriginal }}.</p> }
                   <p>Puedes timbrar a cualquier hora: la primera marca es la <strong>entrada</strong> y la segunda, la <strong>salida</strong>.</p>
                 } @else { <p>Hoy es tu <strong>día libre</strong>. Si timbras, se cuenta el tiempo.</p> }
                 @if (!estado.puedeTimbrar && estado.motivoBloqueo) {
