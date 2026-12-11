@@ -273,6 +273,11 @@ const aDia = (d: Date): string => {
                     <td class="py-2 pr-3 font-mono">{{ d.horasReales !== null ? (d.horasReales | number:'1.1-2') + ' h' : '—' }}</td>
                     <td class="py-2 pr-3 font-mono">{{ d.minutosDespuesSalida !== null ? horasMinutos(d.minutosDespuesSalida) : '—' }}</td>
                     <td class="py-2 pr-3 text-xs">
+                      @if (d.permisoEntrada; as pe) {
+                        <p class="whitespace-nowrap font-mono">Entra a las {{ pe.hasta }}
+                          @if (puedePermisos && d.dia === hoy && !d.entrada) { <button type="button" class="ml-1 text-rose-700 font-sans font-bold hover:underline" (click)="abrirPermiso('anular', d, pe.id)" [attr.aria-label]="'Anular el permiso de entrada de ' + d.persona">Anular</button> }
+                        </p>
+                      }
                       @for (p of permisosDe(d); track p.id ?? p.desde) {
                         <p class="whitespace-nowrap font-mono">{{ p.desde }} → {{ p.hasta ?? 'sin regreso' }}
                           @if (puedePermisos && d.dia === hoy && p.id && !d.salida) { <button type="button" class="ml-1 text-rose-700 font-sans font-bold hover:underline" (click)="abrirPermiso('anular', d, p.id)" [attr.aria-label]="'Anular el permiso de ' + d.persona">Anular</button> }
@@ -281,7 +286,8 @@ const aDia = (d: Date): string => {
                       @if (puedePermisos && d.dia === hoy) {
                         @let abierto = permisoAbierto(d);
                         @if (!d.entrada) {
-                          <span class="text-slate-400">Sin entrada hoy</span>
+                          @if (d.permisoEntrada) { <span class="text-slate-400">Sin entrada hoy</span> }
+                          @else { <button type="button" class="btn btn-secondary btn-sm whitespace-nowrap" (click)="abrirPermiso('entrada', d)">Permiso de entrada</button> }
                         } @else if (d.salida) {
                           <span class="text-slate-400">Ya marcó su salida</span>
                         } @else if (abierto) {
@@ -481,7 +487,7 @@ export class RrhhTimbradasComponent implements OnInit, OnDestroy {
   permisoAbierto(d: FilaDia) { return this.permisosDe(d).find((p) => !p.hasta) ?? null; }
 
   abrirPermiso(modo: SolicitudPermiso['modo'], fila: FilaDia, permisoId?: string): void {
-    this.permiso = { modo, userId: fila.userId, persona: fila.persona, entrada: fila.entradaReal, permisoId };
+    this.permiso = { modo, userId: fila.userId, persona: fila.persona, entrada: fila.entradaReal, horario: fila.horario ? `${fila.horario.entrada}–${fila.horario.salida}` : null, permisoId };
   }
 
   // ───────────────────────── Ver una marca ─────────────────────────

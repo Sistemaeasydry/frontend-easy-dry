@@ -164,6 +164,8 @@ export interface EvaluacionDiaApi {
   horasProgramadas: number | null;
   /** Salidas con permiso del día; `hasta` nulo = no regresó. */
   permisos: PermisoSalidaApi[];
+  /** Permiso de entrada que dio el jefe por la mañana: su entrada de hoy pasó a `hasta`. */
+  permisoEntrada?: { id: string; hasta: string } | null;
   /** Minutos de permiso con regreso, ya descontados de las horas trabajadas. */
   minutosPermiso: number | null;
 }
@@ -410,6 +412,10 @@ export class RrhhService {
 
   otorgarPermisoSalida(userId: string, desde: string, motivo?: string): Observable<{ id: string; mensaje: string }> {
     return this.post('timbradas/permiso-salida/otorgar', { userId, desde, ...(motivo ? { motivo } : {}) });
+  }
+
+  otorgarPermisoEntrada(userId: string, hasta: string, motivo?: string): Observable<{ id: string; mensaje: string }> {
+    return this.post('timbradas/permiso-entrada/otorgar', { userId, hasta, ...(motivo ? { motivo } : {}) });
   }
 
   regresoPermisoSalida(id: string, hasta: string): Observable<{ mensaje: string }> {

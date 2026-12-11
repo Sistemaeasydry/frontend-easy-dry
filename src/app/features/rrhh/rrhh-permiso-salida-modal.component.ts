@@ -6,11 +6,13 @@ import { RrhhService } from '../../core/services/rrhh.service';
 
 /** Qué se le pide al modal: dar un permiso de salida, registrar el regreso de uno abierto o anular uno puesto por error. */
 export interface SolicitudPermiso {
-  modo: 'salida' | 'regreso' | 'anular';
+  modo: 'entrada' | 'salida' | 'regreso' | 'anular';
   userId: string;
   persona: string;
   /** HH:mm de su entrada de hoy, solo para mostrarla. */
   entrada?: string | null;
+  /** Horario de hoy (HH:mm–HH:mm), solo para mostrarlo en el permiso de entrada. */
+  horario?: string | null;
   /** El permiso al que se refiere (regreso y anular). */
   permisoId?: string;
 }
@@ -38,23 +40,24 @@ const horaAhora = (): string => new Date(Date.now() - 5 * 3_600_000).toISOString
           @if (solicitud.modo === 'anular') {
             <p class="text-sm text-slate-700">¿Anular el permiso de salida de <strong>{{ solicitud.persona }}</strong>? Volverán a contar sus horas.</p>
           } @else {
-            <p class="text-sm text-slate-700"><strong>{{ solicitud.persona }}</strong>@if (solicitud.entrada) { · entrada {{ solicitud.entrada }} }</p>
+            <p class="text-sm text-slate-700"><strong>{{ solicitud.persona }}</strong>@if (solicitud.entrada) { · entrada {{ solicitud.entrada }} }@if (solicitud.horario) { · horario {{ solicitud.horario }} }</p>
             <div>
-              <label class="field-label" for="ps-hora">{{ solicitud.modo === 'salida' ? 'Tiene permiso desde las' : 'Regresó a las' }}</label>
+              <label class="field-label" for="ps-hora">{{ solicitud.modo === 'entrada' ? 'Entra hoy a las' : solicitud.modo === 'salida' ? 'Tiene permiso desde las' : 'Regresó a las' }}</label>
               <input id="ps-hora" name="hora" type="time" class="field" [(ngModel)]="hora" required>
               <p class="text-[11px] text-slate-500 mt-1">
-                @if (solicitud.modo === 'salida') { Desde esa hora deja de contar sus horas. Si no regresa, no deberá timbrar la salida; si regresa, tú registras la hora del regreso y entonces sí la timbra. }
+                @if (solicitud.modo === 'entrada') { Esa hora pasa a ser su hora de entrada de hoy: no se le cuenta atraso ni debe timbrar antes. Cuando llegue, timbra como siempre. }
+                @else if (solicitud.modo === 'salida') { Desde esa hora deja de contar sus horas. Si no regresa, no deberá timbrar la salida; si regresa, tú registras la hora del regreso y entonces sí la timbra. }
                 @else { Se descuenta el tiempo fuera y, al terminar su jornada, deberá timbrar su salida. }
               </p>
             </div>
-            @if (solicitud.modo === 'salida') {
+            @if (solicitud.modo === 'salida' || solicitud.modo === 'entrada') {
               <div><label class="field-label" for="ps-motivo">Motivo (opcional)</label><input id="ps-motivo" name="motivo" type="text" class="field" maxlength="300" [(ngModel)]="motivo"></div>
             }
           }
           @if (error) { <p class="rounded-lg border border-rose-200 bg-rose-50 text-rose-800 text-xs p-2 font-semibold" role="alert">{{ error }}</p> }
           <div class="flex justify-end gap-2">
             <button type="button" class="btn btn-secondary" (click)="cerrar()">Cancelar</button>
-            <button type="submit" class="btn btn-primary" [disabled]="guardando || (solicitud.modo !== 'anular' && !hora)">{{ guardando ? 'Guardando…' : solicitud.modo === 'anular' ? 'Anular permiso' : solicitud.modo === 'salida' ? 'Registrar permiso' : 'Registrar regreso' }}</button>
+            <button type="submit" class="btn btn-primary" [disabled]="guardando || (solicitud.modo !== 'anular' && !hora)">{{ guardando ? 'Guardando…' : solicitud.modo === 'anular' ? 'Anular permiso' : solicitud.modo === 'entrada' ? 'Dar permiso de entrada' : solicitud.modo === 'salida' ? 'Registrar permiso' : 'Registrar regreso' }}</button>
           </div>
         </form>
       }
@@ -68,7 +71,7 @@ export class RrhhPermisoSalidaModalComponent {
   private actual: SolicitudPermiso | null = null;
   @Input() set solicitud(valor: SolicitudPermiso | null) {
     this.actual = valor;
-    if (valor) { this.hora = horaAhora(); this.motivo = ''; this.error = ''; }
+    if (valor) { this.hora = valor.modo === 'entrada' ? '' : horaAhora(); this.motivo = ''; this.error = ''; }
   }
   get solicitud(): SolicitudPermiso | null { return this.actual; }
 
@@ -82,7 +85,7 @@ export class RrhhPermisoSalidaModalComponent {
 
   get titulo(): string {
     const m = this.actual?.modo;
-    return !m ? '' : m === 'salida' ? 'Salió con permiso' : m === 'regreso' ? 'Fin de permiso' : 'Anular permiso';
+    return !m ? '' : m === 'entrada' ? 'Permiso de entrada' : m === 'salida' ? 'Salió con permiso' : m === 'regreso' ? 'Fin de permiso' : 'Anular permiso';
   }
 
   cerrar(): void { if (!this.guardando) this.cerrado.emit(); }
@@ -90,7 +93,8 @@ export class RrhhPermisoSalidaModalComponent {
   guardar(): void {
     const s = this.actual;
     if (!s || this.guardando) return;
-    const peticion = s.modo === 'salida' ? this.api.otorgarPermisoSalida(s.userId, this.hora, this.motivo.trim() || undefined)
+    const peticion = s.modo === 'entrada' ? this.api.otorgarPermisoEntrada(s.userId, this.hora, this.motivo.trim() || undefined)
+      : s.modo === 'salida' ? this.api.otorgarPermisoSalida(s.userId, this.hora, this.motivo.trim() || undefined)
       : s.modo === 'regreso' ? this.api.regresoPermisoSalida(s.permisoId!, this.hora)
       : this.api.anularPermisoSalida(s.permisoId!);
     this.guardando = true;
