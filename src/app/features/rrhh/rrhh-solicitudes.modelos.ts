@@ -3,9 +3,15 @@ import type { EstadoSolicitud, SolicitudApi, TipoSolicitud } from '../../core/se
 export const ETIQUETA_TIPO: Record<TipoSolicitud, string> = {
   PERMISO: 'Permiso',
   VACACIONES: 'Vacaciones',
-  PAGO_VACACIONES: 'Pago de vacaciones',
-  ADELANTO: 'Adelanto',
+  ADELANTO: 'Anticipo sueldo',
+  PRESTAMO: 'Préstamo',
+  PAGO_VACACIONES: 'Pago Vacaciones',
+  CERTIFICADO_LABORAL: 'Certificado Laboral',
 };
+
+/** Las que piden un monto en dólares, y las que terminan en un pago. */
+export const conMonto = (t: TipoSolicitud) => t === 'ADELANTO' || t === 'PRESTAMO';
+export const conPago = (t: TipoSolicitud) => conMonto(t) || t === 'PAGO_VACACIONES';
 
 export const ETIQUETA_ESTADO: Record<EstadoSolicitud, { nombre: string; clase: string }> = {
   PENDIENTE: { nombre: 'Pendiente', clase: 'badge-warn' },
@@ -39,6 +45,8 @@ export function resumenSolicitud(s: Pick<SolicitudApi, 'tipo' | 'desde' | 'hasta
   switch (s.tipo) {
     case 'VACACIONES': return `${s.dias} día${s.dias === 1 ? '' : 's'} · del ${dia(s.desde)} al ${dia(s.hasta)}`;
     case 'PAGO_VACACIONES': return `Cobrar ${s.dias} día${s.dias === 1 ? '' : 's'}${s.montoAprobado !== null ? ` · ${dinero(s.montoAprobado)}` : ''}`;
+    case 'CERTIFICADO_LABORAL': return 'Certificado de trabajo';
+    case 'PRESTAMO':
     case 'ADELANTO': return `${dinero(s.monto)}${s.montoAprobado !== null && s.montoAprobado !== s.monto ? ` (aprobado ${dinero(s.montoAprobado)})` : ''}`;
     default: return nombreTipoPermiso(s.permisoTipo);
   }

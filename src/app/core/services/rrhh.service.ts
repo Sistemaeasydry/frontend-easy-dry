@@ -257,7 +257,7 @@ export interface ComunicadoApi {
   destinatarios: string[];
 }
 
-export type TipoSolicitud = 'PERMISO' | 'VACACIONES' | 'PAGO_VACACIONES' | 'ADELANTO';
+export type TipoSolicitud = 'PERMISO' | 'VACACIONES' | 'ADELANTO' | 'PRESTAMO' | 'PAGO_VACACIONES' | 'CERTIFICADO_LABORAL';
 export type EstadoSolicitud = 'PENDIENTE' | 'APROBADA' | 'PAGADA' | 'RECHAZADA' | 'CANCELADA';
 
 export interface SolicitudApi {

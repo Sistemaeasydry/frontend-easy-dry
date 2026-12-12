@@ -9,7 +9,7 @@ import { ModalComponent } from '../../shared/components/modal/modal.component';
 import { AuthService } from '../../core/services/auth.service';
 import { AdjuntoTareaApi, EstadoSolicitud, FiltroSolicitudes, RrhhService, SolicitudApi, SolicitudDetalleApi, TipoSolicitud } from '../../core/services/rrhh.service';
 import { AdjuntoElegido, RrhhAdjuntosComponent } from './rrhh-adjuntos.component';
-import { ETIQUETA_ESTADO, ETIQUETA_TIPO, TIPOS_PERMISO, TRATAMIENTOS, dinero, etiquetaRol, nombreTipoPermiso, nombreTratamiento, resumenSolicitud } from './rrhh-solicitudes.modelos';
+import { ETIQUETA_ESTADO, ETIQUETA_TIPO, TIPOS_PERMISO, TRATAMIENTOS, conMonto, conPago, dinero, etiquetaRol, nombreTipoPermiso, nombreTratamiento, resumenSolicitud } from './rrhh-solicitudes.modelos';
 import { exportarSolicitudesExcel, exportarSolicitudesPdf } from './rrhh-solicitudes-export';
 
 type Pestana = 'mias' | 'gestion';
@@ -29,9 +29,9 @@ const hoyLocal = (): string => {
 };
 
 /**
- * RRHH · Solicitudes. Cualquier persona pide permisos, vacaciones, pago de vacaciones y adelantos y ve las suyas con su historial.
- * Talento Humano, Admin y Super Admin ven las de todo el personal, las aprueban o rechazan y, en adelantos y pago de vacaciones,
- * registran el pago con la foto del comprobante. Nada se borra: cada cambio queda en el historial.
+ * RRHH · Solicitudes. Cualquier persona pide permisos, vacaciones, anticipos, préstamos, pago de vacaciones y certificados laborales
+ * y ve las suyas con su historial. Talento Humano, Admin y Super Admin ven las de todo el personal, las aprueban o rechazan y, en
+ * anticipos, préstamos y pago de vacaciones, registran el pago con la foto del comprobante. Nada se borra: cada cambio queda en el historial.
  */
 @Component({
   selector: 'app-rrhh-solicitudes',
@@ -46,8 +46,8 @@ const hoyLocal = (): string => {
           </div>
           <h1 class="text-2xl font-extrabold text-slate-900 font-outfit">Solicitudes</h1>
           <p class="text-slate-500 text-xs mt-1 max-w-2xl">
-            @if (pestana === 'gestion') { Las solicitudes de todo el personal. Aprueba o rechaza las pendientes y registra el pago, con la foto del comprobante, de los adelantos y pagos de vacaciones aprobados. }
-            @else { Pide un permiso, vacaciones, el pago de tus vacaciones o un adelanto. Talento Humano te responde y aquí queda todo el historial. }
+            @if (pestana === 'gestion') { Las solicitudes de todo el personal. Aprueba o rechaza las pendientes y registra el pago, con la foto del comprobante, de los anticipos, préstamos y pagos de vacaciones aprobados. }
+            @else { Pide un permiso, vacaciones, un anticipo de sueldo, un préstamo, el pago de tus vacaciones o un certificado laboral. Talento Humano te responde y aquí queda todo el historial. }
           </p>
         </div>
         @if (pestana === 'mias') {
@@ -181,9 +181,12 @@ const hoyLocal = (): string => {
             <div class="max-w-xs"><label class="field-label" for="n-dp">Días de vacaciones que quieres cobrar *</label><input id="n-dp" name="dp" type="number" min="1" max="60" class="field" [(ngModel)]="nueva.dias" [disabled]="enviando"></div>
             <div><label class="field-label" for="n-op">Observación (opcional)</label><textarea id="n-op" name="op" class="field" rows="3" [(ngModel)]="nueva.motivo" maxlength="2000" [disabled]="enviando"></textarea></div>
           }
-          @if (nueva.tipo === 'ADELANTO') {
+          @if (conMonto(nueva.tipo)) {
             <div class="max-w-xs"><label class="field-label" for="n-m">Monto en dólares *</label><input id="n-m" name="monto" type="number" min="0.01" step="0.01" class="field" [(ngModel)]="nueva.monto" [disabled]="enviando"></div>
             <div><label class="field-label" for="n-ma">Motivo *</label><textarea id="n-ma" name="ma" class="field" rows="3" [(ngModel)]="nueva.motivo" maxlength="2000" [disabled]="enviando"></textarea></div>
+          }
+          @if (nueva.tipo === 'CERTIFICADO_LABORAL') {
+            <div><label class="field-label" for="n-oc">¿Para qué lo necesitas? (opcional)</label><textarea id="n-oc" name="oc" class="field" rows="3" [(ngModel)]="nueva.motivo" maxlength="2000" [disabled]="enviando"></textarea></div>
           }
 
           @if (errorNueva) { <p class="text-sm font-semibold text-rose-700" role="alert">{{ errorNueva }}</p> }
@@ -216,7 +219,7 @@ const hoyLocal = (): string => {
               @if (detalle.montoAprobado !== null) { <div><dt class="text-[11px] font-bold uppercase text-slate-500">Monto aprobado</dt><dd class="font-bold">{{ dinero(detalle.montoAprobado) }}</dd></div> }
               @if (detalle.fechaPago) { <div><dt class="text-[11px] font-bold uppercase text-slate-500">Fecha de pago</dt><dd>{{ detalle.fechaPago | date:'dd/MM/yyyy' }}</dd></div> }
             </dl>
-            @if (detalle.motivo) { <p class="text-sm text-slate-700 whitespace-pre-line bg-slate-50 rounded-xl p-3"><strong>{{ detalle.tipo === 'VACACIONES' || detalle.tipo === 'PAGO_VACACIONES' ? 'Observación' : 'Motivo' }}:</strong> {{ detalle.motivo }}</p> }
+            @if (detalle.motivo) { <p class="text-sm text-slate-700 whitespace-pre-line bg-slate-50 rounded-xl p-3"><strong>{{ detalle.tipo === 'PERMISO' || conMonto(detalle.tipo) ? 'Motivo' : 'Observación' }}:</strong> {{ detalle.motivo }}</p> }
 
             @if (detalle.avisos.length) {
               <p class="text-xs font-semibold text-amber-900 bg-amber-50 border border-amber-200 rounded-lg p-2.5" role="status">
@@ -275,11 +278,11 @@ const hoyLocal = (): string => {
                 </select>
               </div>
             }
-            @if (detalle.tipo === 'ADELANTO' || detalle.tipo === 'PAGO_VACACIONES') {
+            @if (conPago(detalle.tipo)) {
               <div class="max-w-xs">
-                <label class="field-label" for="a-m">{{ detalle.tipo === 'ADELANTO' ? 'Monto aprobado (USD)' : 'Monto a pagar (USD) *' }}</label>
+                <label class="field-label" for="a-m">{{ conMonto(detalle.tipo) ? 'Monto aprobado (USD)' : 'Monto a pagar (USD) *' }}</label>
                 <input id="a-m" name="m" type="number" min="0.01" step="0.01" class="field" [(ngModel)]="aprobacion.monto" [disabled]="trabajando">
-                @if (detalle.tipo === 'ADELANTO') { <p class="text-[11px] text-slate-500 mt-1">Pidió {{ dinero(detalle.monto) }}. Puedes aprobar otro monto.</p> }
+                @if (conMonto(detalle.tipo)) { <p class="text-[11px] text-slate-500 mt-1">Pidió {{ dinero(detalle.monto) }}. Puedes aprobar otro monto.</p> }
               </div>
             }
             <div><label class="field-label" for="a-c">Comentario (opcional)</label><textarea id="a-c" name="c" class="field" rows="3" [(ngModel)]="aprobacion.comentario" maxlength="1000" [disabled]="trabajando"></textarea></div>
@@ -343,7 +346,8 @@ export class RrhhSolicitudesComponent implements OnInit {
   readonly dinero = dinero;
   readonly nombreTratamiento = nombreTratamiento;
   readonly rol = etiquetaRol;
-  readonly conPago = (t: TipoSolicitud) => t === 'ADELANTO' || t === 'PAGO_VACACIONES';
+  readonly conPago = conPago;
+  readonly conMonto = conMonto;
   resumen2 = (s: SolicitudApi) => (s.tipo === 'PERMISO' ? `${nombreTipoPermiso(s.permisoTipo)} · ${s.motivo}` : resumenSolicitud(s));
 
   get puedeGestionar(): boolean { return this.gestiona; }
@@ -503,9 +507,10 @@ export class RrhhSolicitudesComponent implements OnInit {
     } else if (n.tipo === 'PAGO_VACACIONES') {
       if (!n.dias || n.dias < 1) { this.errorNueva = 'Indica cuántos días quieres cobrar.'; return; }
       Object.assign(datos, { dias: Number(n.dias) });
-    } else {
-      if (!n.monto || n.monto <= 0) { this.errorNueva = 'Indica el monto del adelanto.'; return; }
-      if (datos.motivo!.length < 3) { this.errorNueva = 'Escribe el motivo del adelanto.'; return; }
+    } else if (conMonto(n.tipo)) {
+      const nombre = n.tipo === 'PRESTAMO' ? 'préstamo' : 'anticipo';
+      if (!n.monto || n.monto <= 0) { this.errorNueva = `Indica el monto del ${nombre}.`; return; }
+      if (datos.motivo!.length < 3) { this.errorNueva = `Escribe el motivo del ${nombre}.`; return; }
       Object.assign(datos, { monto: Number(n.monto) });
     }
     this.enviando = true;
@@ -567,7 +572,7 @@ export class RrhhSolicitudesComponent implements OnInit {
 
   abrirAprobacion(): void {
     if (!this.detalle) return;
-    this.aprobacion = { abierta: true, tratamiento: '', monto: this.detalle.tipo === 'ADELANTO' ? this.detalle.monto : null, comentario: '' };
+    this.aprobacion = { abierta: true, tratamiento: '', monto: conMonto(this.detalle.tipo) ? this.detalle.monto : null, comentario: '' };
     this.errorAccion = '';
   }
 
@@ -578,13 +583,13 @@ export class RrhhSolicitudesComponent implements OnInit {
     this.errorAccion = '';
     if (d.tipo === 'PERMISO' && !a.tratamiento) { this.errorAccion = 'Indica cómo se trata el permiso.'; return; }
     if (d.tipo === 'PAGO_VACACIONES' && (!a.monto || a.monto <= 0)) { this.errorAccion = 'Indica el monto a pagar.'; return; }
-    if (d.tipo === 'ADELANTO' && (!a.monto || a.monto <= 0)) { this.errorAccion = 'Indica el monto aprobado.'; return; }
+    if (conMonto(d.tipo) && (!a.monto || a.monto <= 0)) { this.errorAccion = 'Indica el monto aprobado.'; return; }
     this.trabajando = true;
     this.api.aprobarSolicitud({
       id: d.id,
       ...(a.comentario.trim() ? { comentario: a.comentario.trim() } : {}),
       ...(d.tipo === 'PERMISO' ? { tratamiento: a.tratamiento } : {}),
-      ...(d.tipo !== 'PERMISO' && d.tipo !== 'VACACIONES' ? { montoAprobado: Number(a.monto) } : {}),
+      ...(conPago(d.tipo) ? { montoAprobado: Number(a.monto) } : {}),
     }).subscribe({ next: (r) => this.actualizado(r, 'Solicitud aprobada'), error: (e) => this.fallo(e, 'No se pudo aprobar.') });
   }
 
