@@ -546,7 +546,28 @@ export interface Incidente {
 import { RecetaInsumoServicio } from './inventario.model';
 
 /** OT de servicio especial asignada a uno o varios pulidores */
+/** Relevo del pulidor de un servicio especial en pausa (lo registra el coordinador de servicios especiales). */
+export interface RelevoServicio {
+  id: string;
+  fecha: string;
+  porcentaje: number;
+  anteriorId: string;
+  anteriorNombre: string;
+  nuevoId: string;
+  nuevoNombre: string;
+  coordinadorNombre: string;
+  observacion?: string | null;
+  tiempoTrabajadoSeg: number;
+  insumos: { insumoId: string; nombre: string; unidad: string; pendiente: number; anterior: number; nuevo: number }[];
+}
+
 export interface ServicioExtra {
+  relevos?: RelevoServicio[];
+  /** Quién lo empezó, solo si hubo relevo. */
+  iniciadoPorNombre?: string | null;
+  porcentajeAvance?: number | null;
+  /** Relevado y el nuevo pulidor aún no quita la pausa: no se puede finalizar. */
+  relevoPendiente?: boolean;
   id: number | string;
   codigoSE: string;                      // Ej: SE-2026-001
   /** Ticket opcional (letras o números, hasta 10). Null = el servicio no es por ticket. */

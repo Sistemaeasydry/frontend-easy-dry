@@ -129,7 +129,11 @@ export class ServiciosExtrasService {
       anuladoPorNombre: item.anuladoPorNombre || null,
       anuladoEn: item.anuladoEn || null,
       motivoAnulacion: item.motivoAnulacion || null,
-      historialPausas: Array.isArray(item.historialPausas) ? item.historialPausas : []
+      historialPausas: Array.isArray(item.historialPausas) ? item.historialPausas : [],
+      relevos: Array.isArray(item.relevos) ? item.relevos : [],
+      iniciadoPorNombre: item.iniciadoPorNombre || null,
+      porcentajeAvance: item.porcentajeAvance ?? null,
+      relevoPendiente: item.relevoPendiente === true
     };
   }
 
@@ -339,6 +343,17 @@ export class ServiciosExtrasService {
       operadorId: operadoresIds[0] || null,
       operadoresIds,
     }).pipe(
+      map(res => this.mapBackend(res)),
+      tap(updated => this._updateLocal(id, updated)),
+    );
+  }
+
+  /** Relevo de un servicio en pausa: avance, insumos usados por el anterior y nuevo pulidor. */
+  relevarServicioExtra(
+    id: number | string,
+    datos: { nuevoOperadorId: string; porcentaje: number; insumos: { insumoId: string; cantidadAnterior: number }[]; observacion?: string },
+  ): Observable<ServicioExtra> {
+    return this.http.post<any>(apiUrl('/operaciones/servicios-especiales/relevar'), { id: String(id), ...datos }).pipe(
       map(res => this.mapBackend(res)),
       tap(updated => this._updateLocal(id, updated)),
     );

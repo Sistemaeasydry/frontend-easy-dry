@@ -48,10 +48,12 @@ import { FotoOpcionalComponent } from '../../shared/components/foto-opcional/fot
 import { EvidenciaServicioItem, EvidenciasServicioModalComponent, FaseEvidencia, evidenciasDeServicio } from '../../shared/components/evidencias-servicio-modal/evidencias-servicio-modal.component';
 
 import { nombreCompleto } from '../../core/utils/nombre-persona';
+import { RelevoModalComponent } from './relevo-modal.component';
+import { RelevoResumenComponent } from './relevo-resumen.component';
 @Component({
   selector: 'app-servicios',
   standalone: true,
-  imports: [CommonModule, RouterModule, FormsModule, LucideAngularModule, ModalComponent, DataTableComponent, DataTableCellDirective, InfiniteScrollComponent, FilterBarComponent, VideoRecorderComponent, EvidenciaSelectorComponent, EvidenciasServicioModalComponent, FotoOpcionalComponent],
+  imports: [CommonModule, RouterModule, FormsModule, LucideAngularModule, ModalComponent, DataTableComponent, DataTableCellDirective, InfiniteScrollComponent, FilterBarComponent, VideoRecorderComponent, EvidenciaSelectorComponent, EvidenciasServicioModalComponent, FotoOpcionalComponent, RelevoModalComponent, RelevoResumenComponent],
   template: `
     <div class="space-y-6 animate-fade-in">
 
@@ -563,6 +565,9 @@ import { nombreCompleto } from '../../core/utils/nombre-persona';
                                     {{ extra.insumosReceta.length }} insumo(s) químico(s)
                                   </span>
                                 }
+                                @if (extra.relevos?.length) {
+                                  <span class="mt-1 block text-[11px] font-bold text-indigo-800">Relevo · {{ extra.porcentajeAvance }}%</span>
+                                }
           </ng-template>
 
           <ng-template appCell="agencia" let-extra>
@@ -765,6 +770,10 @@ import { nombreCompleto } from '../../core/utils/nombre-persona';
                                     <button type="button" (click)="abrirModalEditarEspecial(extra)" title="Editar los datos de la OT especial"
                                       class="px-2.5 py-1 bg-slate-50 hover:bg-slate-700 text-slate-700 hover:text-white border border-slate-200 rounded-lg text-xs font-bold cursor-pointer transition-colors">Editar</button>
                                   }
+                                  @if (puedeRelevarExtra(extra)) {
+                                    <button type="button" (click)="extraRelevo = extra" title="El pulidor no puede continuar: pasar el servicio en pausa a otro"
+                                      class="px-2.5 py-1 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-xs font-bold cursor-pointer transition-colors">Relevar</button>
+                                  }
                                   @if (puedeReasignarExtra(extra)) {
                                     <button type="button" (click)="abrirModalReasignar(extra)" title="Cambiar el pulidor asignado"
                                       class="px-2.5 py-1 bg-indigo-50 hover:bg-indigo-600 text-indigo-700 hover:text-white border border-indigo-200 rounded-lg text-xs font-bold cursor-pointer transition-colors">Reasignar</button>
@@ -806,6 +815,9 @@ import { nombreCompleto } from '../../core/utils/nombre-persona';
 
                 <div class="text-xs font-semibold text-slate-700 mb-1">
                   {{ extra.servicioNombre }}
+                  @if (extra.relevos?.length) {
+                    <span class="ml-1 px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-800 border border-indigo-200 text-[11px] font-bold">Relevo · {{ extra.porcentajeAvance }}%</span>
+                  }
                 </div>
                 <div class="text-xs text-slate-600 flex items-center gap-1 mb-2">
                   <i-lucide aria-hidden="true" name="building-2" class="w-3.5 h-3.5 text-slate-400 shrink-0"></i-lucide>
@@ -906,6 +918,9 @@ import { nombreCompleto } from '../../core/utils/nombre-persona';
                     }
                     @if (puedeEditarExtra(extra)) {
                       <button type="button" (click)="abrirModalEditarEspecial(extra)" class="px-2 py-1 bg-slate-50 text-slate-700 border border-slate-200 rounded-lg text-xs font-bold">Editar</button>
+                    }
+                    @if (puedeRelevarExtra(extra)) {
+                      <button type="button" (click)="extraRelevo = extra" class="px-2 py-1 bg-indigo-600 text-white rounded-lg text-xs font-bold">Relevar</button>
                     }
                     @if (puedeReasignarExtra(extra)) {
                       <button type="button" (click)="abrirModalReasignar(extra)" class="px-2 py-1 bg-indigo-50 text-indigo-700 border border-indigo-200 rounded-lg text-xs font-bold">Reasignar</button>
@@ -1224,6 +1239,15 @@ import { nombreCompleto } from '../../core/utils/nombre-persona';
           </button>
         </div>
       </app-modal>
+
+      @if (extraRelevo) {
+        <app-relevo-modal
+          [servicio]="extraRelevo"
+          [regionId]="regionDeOT(extraRelevo)"
+          (cerrar)="extraRelevo = undefined"
+          (relevado)="alRelevar()">
+        </app-relevo-modal>
+      }
 
       <!-- Modal: reasignar servicio especial a otro pulidor -->
       <app-modal size="md"
@@ -2035,6 +2059,8 @@ import { nombreCompleto } from '../../core/utils/nombre-persona';
               }
             </div>
 
+            <app-relevo-resumen [servicio]="servicioEspecialSeleccionado"></app-relevo-resumen>
+
             <!-- Grabador de Vídeo de Reanudación con Cámara del Dispositivo -->
             <app-video-recorder
               #videoReanudarRecorder
@@ -2140,6 +2166,8 @@ import { nombreCompleto } from '../../core/utils/nombre-persona';
                 <span class="font-mono font-bold text-slate-800 text-xs">{{ servicioEspecialSeleccionado.fechaFin ? (servicioEspecialSeleccionado.fechaFin | date:'dd/MM/yyyy HH:mm') : 'En curso / pendiente' }}</span>
               </div>
             </div>
+
+            <app-relevo-resumen [servicio]="servicioEspecialSeleccionado"></app-relevo-resumen>
 
             <!-- Tiempos de Pausa, Efectivo y Total -->
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -2305,6 +2333,8 @@ import { nombreCompleto } from '../../core/utils/nombre-persona';
                 </span>
               </div>
             </div>
+
+            <app-relevo-resumen [servicio]="servicioPausasSeleccionado"></app-relevo-resumen>
 
             <div class="space-y-2.5">
               @for (p of pausasSeleccionadas; track p.id || $index; let idx = $index) {
@@ -4150,7 +4180,20 @@ export class ServiciosComponent implements OnInit, OnDestroy {
   }
 
   puedeReasignarExtra(extra: ServicioExtra): boolean {
-    return this.puedeReasignarEspecial && extra.estado !== 'Completado' && extra.estado !== 'Cancelado';
+    // En pausa no se reasigna: se releva (registra avance e insumos de cada uno).
+    return this.puedeReasignarEspecial && !['Pausado', 'Completado', 'Cancelado'].includes(extra.estado);
+  }
+
+  /** Relevo de un servicio en pausa: solo el coordinador de servicios especiales (el servidor lo exige igual). */
+  puedeRelevarExtra(extra: ServicioExtra): boolean {
+    return extra.estado === 'Pausado' && this.authService.tieneFuncion(FUNCION.COORD_ESPECIALES);
+  }
+
+  extraRelevo?: ServicioExtra;
+
+  alRelevar(): void {
+    this.extraRelevo = undefined;
+    this.cargarServiciosEspeciales();
   }
 
   /** Estado tal como lo ve el usuario: un servicio finalizado queda pendiente hasta que el aprobador decide. */
@@ -5332,7 +5375,7 @@ export class ServiciosComponent implements OnInit, OnDestroy {
   asignadosNoPulidores: string[] = [];
 
   /** Región de la OT: la propia o, si no la trae, la de su agencia. El servidor solo deja reasignar a pulidores de esa región. */
-  private regionDeOT(extra: ServicioExtra): string {
+  regionDeOT(extra: ServicioExtra): string {
     if (extra.regionId) return String(extra.regionId);
     const suc: any = this.sucursales.find((x) => String(x.id) === String(extra.agenciaId));
     return suc?.regionId ? String(suc.regionId) : '';
