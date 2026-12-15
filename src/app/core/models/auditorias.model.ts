@@ -140,6 +140,8 @@ export interface PermisosInforme {
   puedeFirmar: boolean;
   /** Guardado y aún sin aprobar: un Admin o Super Admin lo aprueba firmando la recepción. */
   puedeAprobar?: boolean;
+  /** Mismas condiciones que aprobar: devuelve el informe a su autor para que lo corrija. */
+  puedeRechazar?: boolean;
   puedeEliminar: boolean;
   puedeSeguimiento: boolean;
   /** Quien elabora el informe y quien lo revisa pueden adjuntar usuarios hasta la aprobación; ya aprobado, solo un Admin. */
@@ -240,6 +242,8 @@ export interface InformeDetalle {
   actividades: Actividad[];
   planes: PlanAccion[];
   historial: HistorialInforme[];
+  /** Si volvió a borrador por un rechazo: quién, cuándo y qué debe corregir. Se quita al volver a guardarlo. */
+  rechazo?: { motivo: string; porNombre: string; en: string } | null;
   permisos: PermisosInforme;
 }
 

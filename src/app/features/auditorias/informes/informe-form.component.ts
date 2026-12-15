@@ -95,6 +95,12 @@ const aLocal = (iso: string) => {
         </nav>
 
         <section class="bg-white rounded-2xl border border-slate-100 shadow-easydry p-5 sm:p-6 space-y-5">
+          @if (detalle?.rechazo; as r) {
+            <div class="rounded-xl border border-rose-200 bg-rose-50 p-4 flex gap-3" role="alert">
+              <i-lucide name="alert-triangle" class="w-5 h-5 text-rose-700 shrink-0" aria-hidden="true"></i-lucide>
+              <p class="text-sm text-rose-900"><strong>Informe rechazado por {{ r.porNombre }}:</strong> {{ r.motivo }}<br><span class="text-xs">Puedes modificar todo, incluida la agencia. Si cambias el contenido, las firmas se anulan y deben repetirse antes de guardar de nuevo.</span></p>
+            </div>
+          }
           @if (bloqueadoPorFirmas && !desbloqueado && paso <= 6) {
             <div class="rounded-xl border border-amber-200 bg-amber-50 p-4 flex flex-col sm:flex-row sm:items-center gap-3" role="status">
               <i-lucide name="lock" class="w-5 h-5 text-amber-700 shrink-0" aria-hidden="true"></i-lucide>
@@ -553,7 +559,7 @@ export class InformeFormComponent implements OnInit, OnDestroy {
   get editable(): boolean { return !this.detalle || this.detalle.permisos.puedeEditar; }
   get selloValidado(): boolean { return !!this.detalle?.sello?.validadoEn; }
   /** Con al menos una firma vigente el contenido queda protegido: cambiarlo anula esas firmas. */
-  get bloqueadoPorFirmas(): boolean { return !!this.detalle && this.firmas.some((f) => f.firmada); }
+  get bloqueadoPorFirmas(): boolean { return !!this.detalle && !this.detalle.rechazo && this.firmas.some((f) => f.firmada); }
   get contenidoEditable(): boolean { return this.editable && (!this.bloqueadoPorFirmas || this.desbloqueado); }
   get hayDesactualizadas(): boolean { return this.firmas.some((f) => f.desactualizada); }
   /** El jefe de taller ya firmó (aunque su firma esté anulada): solo ese mismo puede volver a firmar. */

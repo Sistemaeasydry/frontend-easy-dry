@@ -33,6 +33,7 @@ const TIPO_A_NOTIFICACION_TIPO: Record<string, NotificacionTipo> = {
   DESPACHO_CONFIRMADO: 'info',
   DESPACHO_FALTANTE: 'alerta',
   INFORME_INSPECCION_APROBADO: 'exito',
+  INFORME_INSPECCION_RECHAZADO: 'alerta',
   TAREA_ASIGNADA: 'info',
   TAREA_COMPLETADA: 'info',
   TAREA_REVISADA: 'exito',

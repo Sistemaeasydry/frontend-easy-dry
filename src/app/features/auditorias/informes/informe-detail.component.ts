@@ -2,7 +2,7 @@ import { VerMediaDirective } from '../../../shared/directives/ver-media.directiv
 import { Component, OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { LucideAngularModule } from 'lucide-angular';
 import { firstValueFrom } from 'rxjs';
 import { AuthService } from '../../../core/services/auth.service';
@@ -66,6 +66,9 @@ import { nombreCompleto } from '../../../core/utils/nombre-persona';
             <div><dt class="field-label">N.º de visita</dt><dd class="font-semibold">{{ i.numeroMensual }} ({{ i.periodo }})</dd></div>
           </dl>
 
+          @if (i.rechazo) {
+            <p class="text-xs font-semibold text-rose-700 inline-flex items-start gap-1.5"><i-lucide name="alert-triangle" class="w-3.5 h-3.5 mt-0.5 shrink-0" aria-hidden="true"></i-lucide> <span>Rechazado por {{ i.rechazo.porNombre }} el {{ i.rechazo.en | date:'dd/MM/yyyy HH:mm' }}: {{ i.rechazo.motivo }}</span></p>
+          }
           @if (i.estado === 'GUARDADO') {
             <p class="text-xs font-semibold text-emerald-700 inline-flex items-center gap-1.5"><i-lucide name="lock" class="w-3.5 h-3.5" aria-hidden="true"></i-lucide> Informe guardado el {{ i.guardadoEn | date:'dd/MM/yyyy HH:mm' }}. Ya no se puede modificar.</p>
             @if (i.aprobadoEn) {
@@ -78,6 +81,9 @@ import { nombreCompleto } from '../../../core/utils/nombre-persona';
           <div class="flex flex-wrap gap-2">
             @if (i.permisos.puedeAprobar && puedeAprobar) {
               <button type="button" class="btn btn-primary" (click)="aprobando = true" [disabled]="trabajando"><i-lucide name="pen-tool" class="w-4 h-4" aria-hidden="true"></i-lucide> Aprobar y firmar recepción</button>
+            }
+            @if (i.permisos.puedeRechazar && puedeAprobar) {
+              <button type="button" class="btn btn-secondary" (click)="abrirRechazo()" [disabled]="trabajando"><i-lucide name="undo-2" class="w-4 h-4" aria-hidden="true"></i-lucide> Rechazar y devolver</button>
             }
             @if (i.permisos.puedeEditar) {
               <a [routerLink]="['/informes-inspeccion', i.id, 'editar']" class="btn btn-secondary"><i-lucide name="pencil" class="w-4 h-4" aria-hidden="true"></i-lucide> Continuar borrador</a>
@@ -198,6 +204,20 @@ import { nombreCompleto } from '../../../core/utils/nombre-persona';
         }
       </app-modal>
 
+      <app-modal [isOpen]="rechazando" title="Rechazar informe" icon="undo-2" size="md" (close)="rechazando = false">
+        <div class="space-y-3">
+          <p class="text-sm text-slate-700">El informe vuelve a borrador para <strong>{{ i?.inspectorNombre }}</strong>, que podrá modificarlo todo, incluida la agencia. Las tareas pendientes que nacieron de sus planes se cancelan y se crean de nuevo al guardarlo otra vez.</p>
+          <div>
+            <label class="field-label" for="rechazo-motivo">¿Qué debe corregir? *</label>
+            <textarea id="rechazo-motivo" class="field" rows="4" maxlength="1000" [(ngModel)]="motivoRechazo" placeholder="Ej.: la agencia no corresponde, falta la foto de la novedad…"></textarea>
+          </div>
+          <div class="flex justify-end gap-2">
+            <button type="button" class="btn btn-secondary" (click)="rechazando = false">Cancelar</button>
+            <button type="button" class="btn btn-primary" (click)="rechazar()" [disabled]="trabajando || motivoRechazo.trim().length < 3">Rechazar y devolver</button>
+          </div>
+        </div>
+      </app-modal>
+
       @if (aprobando && i) {
         <app-firma-modal titulo="Aprobar · Firma de recepción" [pedirNombre]="false" [nombreInicial]="nombreAprobador" (cancelar)="aprobando = false" (firmada)="aprobar($event)"></app-firma-modal>
       }
@@ -207,6 +227,7 @@ import { nombreCompleto } from '../../../core/utils/nombre-persona';
 export class InformeDetailComponent implements OnInit {
   readonly api = inject(InformesInspeccionService);
   private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
   private readonly toast = inject(ToastService);
   private readonly storage = inject(StorageUploadService);
   private readonly auth = inject(AuthService);
@@ -216,6 +237,8 @@ export class InformeDetailComponent implements OnInit {
   readonly puedeAprobar = this.auth.puede('informes.aprobar');
   readonly nombreAprobador = (() => { const u = this.auth.getCurrentUser(); return u ? nombreCompleto(u) : ''; })();
   aprobando = false;
+  rechazando = false;
+  motivoRechazo = '';
   readonly estadosPlan = ESTADOS_PLAN;
   i: InformeDetalle | null = null;
   cargando = true;
@@ -228,6 +251,26 @@ export class InformeDetailComponent implements OnInit {
   segEstado: EstadoPlan = 'PENDIENTE';
   segObs = '';
   segFotos: string[] = [];
+
+  abrirRechazo(): void {
+    this.motivoRechazo = '';
+    this.rechazando = true;
+  }
+
+  async rechazar(): Promise<void> {
+    if (!this.i || this.motivoRechazo.trim().length < 3) return;
+    this.trabajando = true;
+    try {
+      await firstValueFrom(this.api.rechazar(this.i.id, this.motivoRechazo.trim()));
+      this.rechazando = false;
+      this.toast.success('Informe rechazado', 'Volvió a su autor como borrador, con tu motivo.');
+      await this.router.navigate(['/informes-inspeccion']);
+    } catch (e) {
+      this.toast.error('No se pudo rechazar el informe', mensajeError(e));
+    } finally {
+      this.trabajando = false;
+    }
+  }
 
   async aprobar(c: FirmaCapturada): Promise<void> {
     if (!this.i) return;

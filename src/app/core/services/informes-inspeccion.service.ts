@@ -102,6 +102,11 @@ export class InformesInspeccionService {
   }
 
   /** Aprueba un informe guardado firmando la recepción (solo Admin y Super Admin). */
+  /** Devuelve el informe guardado a su autor (vuelve a borrador) con el motivo. Quien rechaza deja de verlo. */
+  rechazar(informeId: string, motivo: string): Observable<{ success: boolean }> {
+    return this.http.post<{ success: boolean }>(apiUrl(`${this.base}/rechazar`), { informeId, motivo });
+  }
+
   aprobar(informeId: string, imagen: string): Observable<InformeDetalle> {
     return this.http.post<InformeDetalle>(apiUrl(`${this.base}/aprobar`), { informeId, imagen });
   }

@@ -7,6 +7,7 @@ const ETIQUETAS: Record<string, string> = {
   SELLO_VALIDADO: 'Jefe de taller validado',
   FIRMADO: 'Firma registrada',
   APROBADO: 'Aprobado y recepción firmada',
+  RECHAZADO: 'Rechazado: devuelto a su autor',
   SELLO_CAMBIADO: 'Cambió el sello de la agencia',
   ADJUNTOS_AGREGADOS: 'Usuarios adjuntados',
   ADJUNTO_QUITADO: 'Adjunto quitado',

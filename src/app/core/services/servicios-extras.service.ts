@@ -215,6 +215,8 @@ export class ServiciosExtrasService {
       ordenTrabajoOT: rawOT || undefined,
       ticket: (data.ticket || '').trim().toUpperCase() || undefined,
       tipoServicio: servNombre,
+      servicioCatalogoId: data.servicioCatalogoId != null ? Number(data.servicioCatalogoId) : undefined,
+      servicioCatalogoIds: Array.isArray(data.servicioCatalogoIds) ? data.servicioCatalogoIds.map(Number) : undefined,
       observaciones: data.notas || data.servicioDescripcion || '',
       operadorId: data.operadorId ? String(data.operadorId) : undefined,
       operadoresIds: Array.isArray(data.operadoresIds)
@@ -240,11 +242,12 @@ export class ServiciosExtrasService {
     };
 
     return this.http.post<any>(apiUrl('/operaciones/servicios-especiales/crear'), payload).pipe(
-      map(res => this.mapBackend(res)),
-      tap(created => {
+      map(res => Array.isArray(res) ? res.map(r => this.mapBackend(r)) : [this.mapBackend(res)]),
+      tap(creados => {
         const current = this.serviciosSubject.value;
-        this.serviciosSubject.next([created, ...current]);
+        this.serviciosSubject.next([...creados, ...current]);
       }),
+      map(creados => creados[0]),
       catchError(err => {
         console.error('Error al crear servicio especial en backend:', err);
         throw err;

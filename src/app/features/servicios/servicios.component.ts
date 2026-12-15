@@ -2621,25 +2621,30 @@ import { RelevoResumenComponent } from './relevo-resumen.component';
 
           <!-- Selección del Servicio Especial -->
           <div>
-            <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Tipo de Servicio Especial *</label>
+            <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Servicios Especiales * <span class="text-amber-700">({{ extraServiciosIds.length }} seleccionado(s))</span></label>
             @if (serviciosEspecialesOpciones.length > 0) {
-              <select
-                [(ngModel)]="extraForm.servicioNombre"
-                name="servicioNombreExtra"
-                (ngModelChange)="onServicioEspecialFormChange($event)"
-                class="w-full p-2.5 border rounded-xl text-xs font-bold text-slate-800 focus:ring-2 focus:ring-amber-500"
-                required>
-                <option value="">Seleccione un servicio...</option>
+              <p class="text-xs text-slate-500 mb-2">Puedes marcar uno o más servicios: cada uno se registrará como una fila con la misma OT.</p>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 @for (s of serviciosEspecialesOpciones; track s.id) {
-                  <option [value]="s.nombre">{{ s.nombre }} ({{ s.tiempoEstimadoMin || 60 }} min)</option>
+                  <label
+                    class="p-2.5 rounded-xl border cursor-pointer flex items-center gap-2 text-xs font-bold transition-shadow"
+                    [ngClass]="isServicioEspecialMarcado(s.id) ? 'bg-amber-50 border-amber-500 text-amber-800' : 'bg-white border-slate-200 text-slate-700 hover:border-slate-300'">
+                    <input
+                      type="checkbox"
+                      [checked]="isServicioEspecialMarcado(s.id)"
+                      (change)="toggleServicioEspecial(s)"
+                      class="w-4 h-4 accent-amber-600 shrink-0">
+                    <span class="flex-1">{{ s.nombre }}</span>
+                    <span class="text-xs font-mono text-slate-500">{{ s.tiempoEstimadoMin || 60 }} min</span>
+                  </label>
                 }
-              </select>
+              </div>
             } @else {
               <p class="p-2.5 border rounded-xl text-xs font-bold text-amber-800 bg-amber-50">
                 Esta agencia no tiene servicios especiales con precio. Fíjalos en Agencias.
               </p>
             }
-            @if (servicioEspecialCatalogo?.precio != null) {
+            @if (extraServiciosIds.length <= 1 && servicioEspecialCatalogo?.precio != null) {
               <p class="text-xs text-slate-500 mt-1">
                 Precio del catálogo: <span class="font-bold text-slate-700">\${{ servicioEspecialCatalogo?.precio }}</span>
               </p>
@@ -3829,6 +3834,8 @@ export class ServiciosComponent implements OnInit, OnDestroy {
   serviciosEspecialesOpciones: CatalogoServicio[] = [];
   /** Servicio del catálogo resuelto para `extraForm.servicioNombre`: de ahí se congela el precio de la OT. */
   servicioEspecialCatalogo: CatalogoServicio | null = null;
+  /** Servicios especiales marcados en el modal: se crea una fila por servicio con la misma OT. */
+  extraServiciosIds: number[] = [];
   pulidoresDisponiblesRegion: any[] = [];
   modalFinalizarServicioOpen = false;
   servicioAFinalizar: VehiculoServicio | null = null;
@@ -4803,10 +4810,7 @@ export class ServiciosComponent implements OnInit, OnDestroy {
         if (this.extraFormAgenciaId !== agId) return;
         this.idsDisponiblesExtra = new Set(ids);
         this.cargarOpcionesServiciosEspeciales();
-        if (!this.serviciosEspecialesOpciones.some(s => s.nombre === this.extraForm.servicioNombre)) {
-          this.extraForm.servicioNombre = this.serviciosEspecialesOpciones[0]?.nombre || '';
-          this.onServicioEspecialFormChange(this.extraForm.servicioNombre);
-        }
+        this.reconciliarServiciosEspeciales();
       });
     }
 
@@ -5678,18 +5682,56 @@ export class ServiciosComponent implements OnInit, OnDestroy {
   onServicioEspecialFormChange(nombre: string): void {
     const serv = this.serviciosEspecialesOpciones.find(s => s.nombre === nombre)
       || this.catalogoCompleto.find(s => s.nombre === nombre);
+    this.extraServiciosIds = serv ? [Number(serv.id)] : [];
+    this.aplicarSeleccionEspecial(serv ? [serv] : []);
+  }
+
+  isServicioEspecialMarcado(id: number | string): boolean {
+    return this.extraServiciosIds.includes(Number(id));
+  }
+
+  toggleServicioEspecial(serv: CatalogoServicio): void {
+    const id = Number(serv.id);
+    this.extraServiciosIds = this.isServicioEspecialMarcado(id)
+      ? this.extraServiciosIds.filter((x) => x !== id)
+      : [...this.extraServiciosIds, id];
+    this.aplicarSeleccionEspecial(this.serviciosEspecialesOpciones.filter((s) => this.extraServiciosIds.includes(Number(s.id))));
+  }
+
+  /** Servicios marcados que siguen disponibles en la agencia; si no queda ninguno, el primero de la lista. */
+  private reconciliarServiciosEspeciales(): void {
+    const validos = this.serviciosEspecialesOpciones.filter((s) => this.extraServiciosIds.includes(Number(s.id)));
+    const seleccion = validos.length ? validos : this.serviciosEspecialesOpciones.slice(0, 1);
+    this.extraServiciosIds = seleccion.map((s) => Number(s.id));
+    this.aplicarSeleccionEspecial(seleccion);
+  }
+
+  /** Receta combinada (suma por insumo) y duración total de los servicios marcados: el kit del pulidor se valida contra la suma. */
+  private aplicarSeleccionEspecial(seleccion: CatalogoServicio[]): void {
+    const serv = seleccion[0];
     this.servicioEspecialCatalogo = serv || null;
-    this.extraForm.servicioDescripcion = serv?.descripcion || '';
-    this.extraForm.insumosReceta = serv?.insumosReceta
-      ? JSON.parse(JSON.stringify(serv.insumosReceta))
-      : [];
+    this.extraForm.servicioNombre = serv?.nombre || '';
+    this.extraForm.servicioDescripcion = seleccion.map((s) => s.descripcion || s.nombre).join(' + ');
+    const receta = new Map<string, any>();
+    for (const s of seleccion) {
+      for (const r of JSON.parse(JSON.stringify(s.insumosReceta || [])) as any[]) {
+        const key = String(r.productoId || r.insumoId || r.productoSKU || r.productoNombre);
+        const prev = receta.get(key);
+        if (prev) {
+          prev.cantidadSugerida = Number(prev.cantidadSugerida || prev.cantidad || 0) + Number(r.cantidadSugerida || r.cantidad || 0);
+        } else {
+          receta.set(key, r);
+        }
+      }
+    }
+    this.extraForm.insumosReceta = Array.from(receta.values());
     if (this.extraFormHoraIngreso) {
       const partes = this.extraFormHoraIngreso.split(':');
       const d = new Date();
       if (partes.length === 2) {
         d.setHours(Number(partes[0]), Number(partes[1]), 0, 0);
       }
-      const durMin = serv?.tiempoEstimadoMin || 60;
+      const durMin = seleccion.length ? seleccion.reduce((acc, s) => acc + (Number(s.tiempoEstimadoMin) || 60), 0) : 60;
       const salida = new Date(d.getTime() + Math.max(1, durMin) * 60_000);
       this.extraFormHoraSalida = salida.toTimeString().substring(0, 5);
     }
@@ -5796,6 +5838,7 @@ export class ServiciosComponent implements OnInit, OnDestroy {
     // Modo inicial: «Para mí» si solo puede asignarse a sí mismo o si es pulidor; si no, «Para otro».
     this.modoCrearEspecial = this.puedeAsignarmeEspecial && (!this.puedeAsignarAOtros || this.isPulidor) ? 'mi' : 'otro';
     this.servicioEspecialCatalogo = primerServicio || null;
+    this.extraServiciosIds = primerServicio ? [Number(primerServicio.id)] : [];
     this.extraForm = {
       servicioNombre: primerServicio?.nombre || '',
       servicioDescripcion: primerServicio?.descripcion || '',
@@ -5917,6 +5960,7 @@ export class ServiciosComponent implements OnInit, OnDestroy {
       servicioNombre: this.extraForm.servicioNombre.trim(),
       tipoServicio: this.extraForm.servicioNombre.trim(),
       servicioCatalogoId: this.servicioEspecialCatalogo?.id,
+      servicioCatalogoIds: this.extraServiciosIds.length > 1 ? this.extraServiciosIds : undefined,
       servicioDescripcion: this.extraForm.servicioDescripcion.trim(),
       operadorId: this.extraForm.operadorId ? String(this.extraForm.operadorId) : undefined,
       operadoresIds: this.extraForm.operadoresIds,
@@ -5960,7 +6004,11 @@ export class ServiciosComponent implements OnInit, OnDestroy {
 
     this.extrasService.crearServicioExtra(payload).subscribe({
       next: (creado) => {
-        this.toastService.success('Servicio Asignado', `Servicio ${creado.codigoSE} asignado en ${regNombre}.`);
+        const cuantos = this.extraServiciosIds.length;
+        this.toastService.success(
+          'Servicio Asignado',
+          cuantos > 1 ? `${cuantos} servicios asignados en la OT ${otUpper} (${regNombre}).` : `Servicio ${creado.codigoSE} asignado en ${regNombre}.`,
+        );
         this.cerrarModalExtras();
         this.cargarServiciosEspeciales();
       },
