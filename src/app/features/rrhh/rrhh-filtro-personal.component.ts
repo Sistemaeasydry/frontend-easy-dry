@@ -4,13 +4,15 @@ import { FormsModule } from '@angular/forms';
 export interface FiltroPersonal {
   departamento: '' | 'OPERADOR' | 'ADMINISTRACION';
   nivel: '' | 'JUNIOR' | 'SENIOR';
+  /** Nombre de la región (Sierra, Costa…); vacío = todas. */
+  region?: string;
 }
 
-export const sinFiltroPersonal = (): FiltroPersonal => ({ departamento: '', nivel: '' });
+export const sinFiltroPersonal = (): FiltroPersonal => ({ departamento: '', nivel: '', region: '' });
 
 /** ¿La persona cumple los filtros de departamento (categoría de su rol) y nivel? */
-export function pasaFiltroPersonal(persona: { departamento?: string | null; nivel?: string | null }, filtro: FiltroPersonal): boolean {
-  return (!filtro.departamento || persona.departamento === filtro.departamento) && (!filtro.nivel || persona.nivel === filtro.nivel);
+export function pasaFiltroPersonal(persona: { departamento?: string | null; nivel?: string | null; region?: string | null }, filtro: FiltroPersonal): boolean {
+  return (!filtro.departamento || persona.departamento === filtro.departamento) && (!filtro.nivel || persona.nivel === filtro.nivel) && (!filtro.region || persona.region === filtro.region);
 }
 
 let siguienteId = 0;
@@ -38,11 +40,22 @@ let siguienteId = 0;
         <option value="SENIOR">Senior</option>
       </select>
     </div>
+    @if (regiones.length) {
+      <div>
+        <label class="field-label" [attr.for]="uid + '-reg'">Región</label>
+        <select [id]="uid + '-reg'" class="field" [ngModel]="filtro.region ?? ''" (ngModelChange)="cambiar({ region: $event })">
+          <option value="">Todas</option>
+          @for (r of regiones; track r) { <option [value]="r">{{ r }}</option> }
+        </select>
+      </div>
+    }
   `,
 })
 export class RrhhFiltroPersonalComponent {
   readonly uid = `filtro-personal-${siguienteId++}`;
   @Input({ required: true }) filtro!: FiltroPersonal;
+  /** Regiones a ofrecer; sin ellas el filtro de región no se muestra. */
+  @Input() regiones: readonly string[] = [];
   @Output() filtroChange = new EventEmitter<FiltroPersonal>();
 
   cambiar(cambio: Partial<FiltroPersonal>): void {

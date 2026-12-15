@@ -178,7 +178,7 @@ const aDia = (d: Date): string => {
                 <label class="field-label" for="rs-hasta">Hasta</label>
                 <input id="rs-hasta" type="date" class="field" [(ngModel)]="hasta" [min]="desde">
               </div>
-              <app-rrhh-filtro-personal [filtro]="filtroPersonal" (filtroChange)="filtroPersonal = $event"></app-rrhh-filtro-personal>
+              <app-rrhh-filtro-personal [filtro]="filtroPersonal" [regiones]="regiones" (filtroChange)="filtroPersonal = $event"></app-rrhh-filtro-personal>
               <div>
                 <label class="field-label" for="rs-op">Persona</label>
                 <select id="rs-op" class="field" [(ngModel)]="filtroPersona">
@@ -412,6 +412,11 @@ export class RrhhTimbradasComponent implements OnInit, OnDestroy {
     return filasDelRango(this.misEvaluacion, this.misMarcas, new Map([[yo, this.nombreMio]])).filter((f) => f.estado !== 'SIN_HORARIO');
   }
 
+  /** Las regiones de las personas a la vista (Sierra, Costa…), para el filtro. */
+  get regiones(): string[] {
+    return [...new Set(this.personas.map((p) => p.region).filter((r): r is string => !!r))].sort((a, b) => a.localeCompare(b, 'es'));
+  }
+
   get personasFiltradas(): PersonaEquipo[] {
     return this.personas.filter((p) => pasaFiltroPersonal(p, this.filtroPersonal));
   }
@@ -457,7 +462,7 @@ export class RrhhTimbradasComponent implements OnInit, OnDestroy {
 
   exportar(formato: 'excel' | 'pdf'): void {
     const filas = this.filasEquipo;
-    if (formato === 'excel') void exportarCumplimientoExcel(filas, this.desde, this.hasta);
+    if (formato === 'excel') void exportarCumplimientoExcel(filas, this.desde, this.hasta, contarPuntualidad(filas).porPersona);
     else exportarCumplimientoPdf(filas, this.desde, this.hasta);
   }
 

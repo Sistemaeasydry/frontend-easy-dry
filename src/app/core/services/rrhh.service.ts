@@ -219,6 +219,8 @@ export interface CambioAjusteApi {
 export interface PersonaEquipo {
   departamento?: string | null;
   nivel?: string | null;
+  /** Región de la persona (Sierra, Costa…): la propia o la de su agencia. */
+  region?: string | null;
   id: string;
   nombre: string;
   rol: string;
