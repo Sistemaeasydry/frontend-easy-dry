@@ -109,6 +109,15 @@ export class CatalogoServiciosService {
     );
   }
 
+  /** Ids de los servicios que la agencia tiene disponibles (habilitados y con precio; los retoques no lo necesitan). */
+  getIdsDisponibles(agenciaId: string): Observable<number[]> {
+    if (!this.auth.puede('catalogo.ver')) return of([]);
+    return this.http.post<any>(apiUrl('/catalogos/servicios/list'), { agenciaId }).pipe(
+      map(res => ((Array.isArray(res) ? res : res?.servicios) || []).map((s: any) => Number(s.id))),
+      catchError(() => of([]))
+    );
+  }
+
   getServiciosActivos(): Observable<CatalogoServicio[]> {
     return this.getServicios().pipe(
       map(list => list.filter(s => s.estado === 'Activo'))

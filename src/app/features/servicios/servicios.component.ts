@@ -2635,13 +2635,9 @@ import { RelevoResumenComponent } from './relevo-resumen.component';
                 }
               </select>
             } @else {
-              <input aria-label="Ej. Pulido y Corrección de Pintura en 3 Pasos"
-                type="text"
-                [(ngModel)]="extraForm.servicioNombre"
-                name="servicioNombreExtra"
-                placeholder="Ej. Pulido y Corrección de Pintura en 3 Pasos"
-                class="w-full p-2.5 border rounded-xl text-xs font-bold text-slate-800 focus:ring-2 focus:ring-amber-500"
-                required>
+              <p class="p-2.5 border rounded-xl text-xs font-bold text-amber-800 bg-amber-50">
+                Esta agencia no tiene servicios especiales con precio. Fíjalos en Agencias.
+              </p>
             }
             @if (servicioEspecialCatalogo?.precio != null) {
               <p class="text-xs text-slate-500 mt-1">
@@ -3515,6 +3511,9 @@ export class ServiciosComponent implements OnInit, OnDestroy {
   opcionesServicios: CatalogoServicio[] = [];
   catalogoCompleto: CatalogoServicio[] = [];
   sucursalServicioIds: number[] | null = null;
+  /** Disponibles (habilitados y con precio) en la agencia elegida en «Nueva OT» y en la del formulario de especiales. */
+  private idsDisponiblesOT = new Set<number>();
+  private idsDisponiblesExtra: Set<number> | null = null;
 
   videoFileSelected = false;
   videoFileName = '';
@@ -4584,7 +4583,7 @@ export class ServiciosComponent implements OnInit, OnDestroy {
     } else if (idsAgencia.length === 0) {
       this.opcionesServicios = [];
     } else {
-      this.opcionesServicios = this.opcionesServicios.filter(s => idsAgencia.includes(s.id));
+      this.opcionesServicios = this.opcionesServicios.filter(s => idsAgencia.includes(s.id) && this.idsDisponiblesOT.has(Number(s.id)));
     }
     if (this.agregarServicioOTFuente) {
       const yaIds = new Set(this.serviciosYaEnOT.map((s) => Number(s.servicioId)).filter(Boolean));
@@ -4701,6 +4700,15 @@ export class ServiciosComponent implements OnInit, OnDestroy {
   onSucursalFormChange(): void {
     const suc = this.sucursales.find(s => s.nombre === this.nuevoRegistro.agencia || String(s.id) === this.nuevoRegistro.agencia);
     this.sucursalServicioIds = Array.isArray(suc?.servicioIds) ? suc!.servicioIds.map(Number) : [];
+    this.idsDisponiblesOT = new Set();
+    if (suc) {
+      this.catalogoService.getIdsDisponibles(String(suc.id)).subscribe(ids => {
+        // Si mientras tanto se eligió otra agencia, esta respuesta ya no aplica.
+        if (this.nuevoRegistro.agencia !== suc.nombre && this.nuevoRegistro.agencia !== String(suc.id)) return;
+        this.idsDisponiblesOT = new Set(ids);
+        this.onCategoriaChange();
+      });
+    }
     if (!this.agenciaFormTieneEspeciales && this.nuevoRegistro.categoriaServicio === 'ESPECIAL') {
       this.nuevoRegistro.categoriaServicio = 'GENERAL';
     }
@@ -4787,6 +4795,20 @@ export class ServiciosComponent implements OnInit, OnDestroy {
     const agId = this.extraFormAgenciaId;
     this.extraFormBahiaId = '';
     this.extraFormBahia = '';
+
+    this.idsDisponiblesExtra = agId ? new Set() : null;
+    this.cargarOpcionesServiciosEspeciales();
+    if (agId) {
+      this.catalogoService.getIdsDisponibles(agId).subscribe(ids => {
+        if (this.extraFormAgenciaId !== agId) return;
+        this.idsDisponiblesExtra = new Set(ids);
+        this.cargarOpcionesServiciosEspeciales();
+        if (!this.serviciosEspecialesOpciones.some(s => s.nombre === this.extraForm.servicioNombre)) {
+          this.extraForm.servicioNombre = this.serviciosEspecialesOpciones[0]?.nombre || '';
+          this.onServicioEspecialFormChange(this.extraForm.servicioNombre);
+        }
+      });
+    }
 
     if (this.isPulidor) {
       this.normalizarOperadoresExtra(false);
@@ -5271,6 +5293,7 @@ export class ServiciosComponent implements OnInit, OnDestroy {
     this.opcionesServicioEdicion = (this.catalogoCompleto || []).filter(
       (c) => c.categoria === 'GENERAL' && (c.estado == null || c.estado === 'Activo') && (!habilitados || habilitados.includes(Number(c.id)) || Number(c.id) === this.servicioIdOriginalEdicion),
     );
+    this.dejarSoloDisponiblesEnEdicion(item.agenciaId);
     this.modalEditarOpen = true;
   }
 
@@ -5292,7 +5315,21 @@ export class ServiciosComponent implements OnInit, OnDestroy {
       (c) => c.estado == null || c.estado === 'Activo' || Number(c.id) === this.servicioIdOriginalEdicion,
     );
     this.puedeCambiarServicioEdicion = this.opcionesServicioEdicion.length > 0;
+    this.dejarSoloDisponiblesEnEdicion((extra as any).agenciaId);
     this.modalEditarOpen = true;
+  }
+
+  /** Al cambiar el servicio solo se ofrecen los disponibles en la agencia de la OT (más el que ya tiene). */
+  private dejarSoloDisponiblesEnEdicion(agenciaId: string | number | null | undefined): void {
+    if (!agenciaId) return;
+    const objetivo = this.editarObjetivo;
+    this.catalogoService.getIdsDisponibles(String(agenciaId)).subscribe(ids => {
+      if (this.editarObjetivo !== objetivo) return;
+      const disponibles = new Set(ids);
+      this.opcionesServicioEdicion = this.opcionesServicioEdicion.filter(
+        c => disponibles.has(Number(c.id)) || Number(c.id) === this.servicioIdOriginalEdicion,
+      );
+    });
   }
 
   /** Cambiar el servicio devuelve y descuenta insumos de la agencia: se vuelve a leer lo que depende del stock. */
@@ -5626,7 +5663,7 @@ export class ServiciosComponent implements OnInit, OnDestroy {
     const especiales = (this.catalogoCompleto || []).filter(s => {
       const cat = String(s.categoria || '').toUpperCase();
       const activo = s.estado === 'Activo' || (s as any).estado === 1 || s.estado == null;
-      return activo && cat === 'ESPECIAL';
+      return activo && cat === 'ESPECIAL' && (!this.idsDisponiblesExtra || this.idsDisponiblesExtra.has(Number(s.id)));
     });
     if (this.isPulidorMovil) {
       const ids = (this.authService.getCurrentUser()?.servicioIds || []).map(Number);

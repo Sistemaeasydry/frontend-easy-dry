@@ -1079,7 +1079,7 @@ const TODAS_LAS_REFERENCIAS: GrupoReferencia[] = ['regiones', 'marcas', 'sucursa
                 </div>
                 @if (puedeGestionarPrecios) {
                   <div class="mt-3 space-y-1.5">
-                    <p class="text-xs font-bold text-amber-900">Precio de cada servicio especial en esta agencia</p>
+                    <p class="text-xs font-bold text-amber-900">Precio de cada servicio especial en esta agencia (sin precio no está disponible)</p>
                     <input type="search" [(ngModel)]="busquedaServEspeciales" placeholder="Buscar servicio…" aria-label="Buscar servicio"
                       class="w-full text-xs rounded-lg border-2 border-easydry-blue bg-white px-3 py-1.5 text-slate-900 placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-easydry-blue/30">
                     @for (s of serviciosEspecialesFiltrados; track s.id) {
@@ -1136,7 +1136,7 @@ const TODAS_LAS_REFERENCIAS: GrupoReferencia[] = ['regiones', 'marcas', 'sucursa
                         class="w-20 text-xs rounded-lg border border-slate-200 px-2 py-1"
                         [value]="precioMostrado(s.id)"
                         (change)="onPrecioServicioChange(s.id, $any($event.target).value)"
-                        [placeholder]="precioServicio(s.id)?.precioCatalogo?.toString() || '0.00'">
+                        placeholder="0.00">
                     </div>
                   }
                 </div>
@@ -1146,7 +1146,7 @@ const TODAS_LAS_REFERENCIAS: GrupoReferencia[] = ['regiones', 'marcas', 'sucursa
             </div>
             @if (editandoSucursal && puedeGestionarPrecios) {
               <div class="mt-2 flex items-center justify-between gap-2">
-                <p class="text-xs text-slate-500">Precio de cada servicio en esta agencia. El catálogo no tiene precio base: un servicio sin precio fijado vale $0.</p>
+                <p class="text-xs text-slate-500">Precio de cada servicio en esta agencia. Un servicio sin precio (o en $0) no está disponible en ella, salvo los retoques.</p>
                 <button type="button" (click)="guardarPreciosServicios()" [disabled]="!hayPreciosPendientes || guardandoPrecios"
                   class="btn btn-secondary btn-sm shrink-0">
                   {{ guardandoPrecios ? 'Guardando...' : 'Guardar precios' }}
@@ -2605,7 +2605,7 @@ export class SucursalesComponent implements OnInit, OnDestroy {
   precioMostrado(id: number | string): number | null {
     const numId = Number(id);
     if (this.preciosEditados[numId] !== undefined) return this.preciosEditados[numId];
-    return this.precioServicio(numId)?.precioEfectivo ?? null;
+    return this.precioServicio(numId)?.precioAgencia ?? null;
   }
 
   onPrecioServicioChange(id: number | string, valor: string): void {
