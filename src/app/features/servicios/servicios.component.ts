@@ -600,6 +600,12 @@ import { RelevoResumenComponent } from './relevo-resumen.component';
                   <span>{{ extra.operadoresNombres?.[0] || extra.operadorNombre }}</span>
                 </div>
               </div>
+              @if (extra.recibidoPor) {
+                <div class="flex items-start gap-1.5 text-slate-700">
+                  <i-lucide aria-hidden="true" name="user-check" class="w-3.5 h-3.5 text-emerald-600 shrink-0 mt-0.5"></i-lucide>
+                  <span><span class="font-semibold">Recibe:</span> {{ extra.recibidoPor }}</span>
+                </div>
+              }
               @for (nombre of (extra.operadoresNombres || []).slice(1); track $index) {
                 <div class="flex items-start gap-1.5 pl-5 text-slate-600">
                   <i-lucide aria-hidden="true" name="user" class="w-3 h-3 text-slate-400 shrink-0 mt-0.5"></i-lucide>
@@ -885,6 +891,12 @@ import { RelevoResumenComponent } from './relevo-resumen.component';
                       <span class="text-[10px] font-bold uppercase tracking-wide text-amber-700">Responsable</span>
                       <span class="truncate font-semibold">{{ extra.operadoresNombres?.[0] || extra.operadorNombre }}</span>
                     </div>
+                    @if (extra.recibidoPor) {
+                      <div class="flex items-center gap-1 text-slate-700">
+                        <i-lucide aria-hidden="true" name="user-check" class="w-3.5 h-3.5 text-emerald-600 shrink-0"></i-lucide>
+                        <span class="truncate"><span class="font-semibold">Recibe:</span> {{ extra.recibidoPor }}</span>
+                      </div>
+                    }
                     @for (nombre of (extra.operadoresNombres || []).slice(1); track $index) {
                       <div class="pl-5 text-slate-500 truncate">
                         <span class="font-semibold">Asignado:</span> {{ nombre }}
@@ -1942,6 +1954,16 @@ import { RelevoResumenComponent } from './relevo-resumen.component';
             </app-video-recorder>
 
             <div>
+              <label for="srv-f13r" class="block text-xs font-bold text-slate-700 uppercase mb-1">Persona que recibe el vehículo</label>
+              <input id="srv-f13r"
+                type="text"
+                maxlength="120"
+                [(ngModel)]="recibidoPorInput"
+                placeholder="Ej. Juan Pérez (jefe de taller)"
+                class="w-full p-2.5 bg-white border border-slate-200 rounded-xl text-xs">
+            </div>
+
+            <div>
               <label for="srv-f13" class="block text-xs font-bold text-slate-700 uppercase mb-1">Observaciones / Notas</label>
               <input id="srv-f13"
                 type="text"
@@ -2140,6 +2162,13 @@ import { RelevoResumenComponent } from './relevo-resumen.component';
                 </span>
               </div>
             </div>
+
+            @if (servicioEspecialSeleccionado.recibidoPor) {
+              <div class="p-3 bg-emerald-50/60 rounded-xl border border-emerald-200">
+                <span class="block text-[11px] text-emerald-800 font-bold uppercase mb-0.5">Persona que recibió el vehículo</span>
+                <span class="font-bold text-slate-800">{{ servicioEspecialSeleccionado.recibidoPor }}</span>
+              </div>
+            }
 
             @if (servicioEspecialSeleccionado.estado === 'Cancelado') {
               <div class="p-3 rounded-xl border border-slate-300 bg-slate-100 text-xs font-semibold text-slate-800">
@@ -3885,6 +3914,7 @@ export class ServiciosComponent implements OnInit, OnDestroy {
   observacionesReanudarInput = '';
   calificacionCalidadInput = 5;
   notasFinalizacionInput = '';
+  recibidoPorInput = '';
 
   // ── ViewChild Recorders para Evidencias en Vídeo con Carga Diferida a S3 ──
   @ViewChild('videoIngresoRecorder') videoIngresoRecorder?: VideoRecorderComponent;
@@ -6086,6 +6116,7 @@ export class ServiciosComponent implements OnInit, OnDestroy {
     this.videoFinalInput = extra.videoFinalUrl || '';
     this.calificacionCalidadInput = 5;
     this.notasFinalizacionInput = extra.notas || '';
+    this.recibidoPorInput = extra.recibidoPor || '';
     this.modalFinalizarServicioEspecialOpen = true;
   }
 
@@ -6123,6 +6154,7 @@ export class ServiciosComponent implements OnInit, OnDestroy {
     this.extrasService.actualizarServicioExtra(this.servicioEspecialSeleccionado.id, {
       estado: 'Completado',
       videoFinalUrl: this.videoFinalInput.trim(),
+      recibidoPor: this.recibidoPorInput,
       notas: this.notasFinalizacionInput
     }).subscribe({
       next: () => {

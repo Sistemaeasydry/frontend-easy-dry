@@ -98,6 +98,7 @@ export class ServiciosExtrasService {
       videoInicialUrl: item.videoInicialUrl || item.videoInicial || undefined,
       videoFinalUrl: item.videoFinalUrl || item.videoFinal || undefined,
       calificacionCalidad: item.calificacionCalidad || undefined,
+      recibidoPor: item.recibidoPor || null,
       sucursales,
       insumosReceta: Array.isArray(item.recetaInsumos) ? item.recetaInsumos : (Array.isArray(item.insumosReceta) ? item.insumosReceta : []),
       estado,
@@ -271,6 +272,7 @@ export class ServiciosExtrasService {
         id: String(id),
         videoFinalUrl: updates.videoFinalUrl,
         calificacionCalidad: updates.calificacionCalidad || 5,
+        recibidoPor: updates.recibidoPor?.trim() || undefined,
         observaciones: updates.notas
       }).pipe(
         map(res => this.mapBackend(res)),

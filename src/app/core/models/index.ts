@@ -613,6 +613,8 @@ export interface ServicioExtra {
   videoInicialUrl?: string;
   videoFinalUrl?: string;
   calificacionCalidad?: number;
+  /** Persona que recibió el vehículo al finalizar el servicio. */
+  recibidoPor?: string | null;
   sucursales: string[];                  // Lista de sucursales asignadas
   insumosReceta: RecetaInsumoServicio[]; // Insumos y cantidades
   estado: 'Pendiente' | 'En Proceso' | 'Pausado' | 'Completado' | 'Cancelado';
