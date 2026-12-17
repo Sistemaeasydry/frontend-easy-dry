@@ -178,7 +178,7 @@ const aDia = (d: Date): string => {
                 <label class="field-label" for="rs-hasta">Hasta</label>
                 <input id="rs-hasta" type="date" class="field" [(ngModel)]="hasta" [min]="desde">
               </div>
-              <app-rrhh-filtro-personal [filtro]="filtroPersonal" [regiones]="regiones" (filtroChange)="filtroPersonal = $event"></app-rrhh-filtro-personal>
+              <app-rrhh-filtro-personal [filtro]="filtroPersonal" [regiones]="regiones" [agencias]="agencias" (filtroChange)="filtroPersonal = $event"></app-rrhh-filtro-personal>
               <div>
                 <label class="field-label" for="rs-op">Persona</label>
                 <select id="rs-op" class="field" [(ngModel)]="filtroPersona">
@@ -415,6 +415,12 @@ export class RrhhTimbradasComponent implements OnInit, OnDestroy {
   /** Las regiones de las personas a la vista (Sierra, Costa…), para el filtro. */
   get regiones(): string[] {
     return [...new Set(this.personas.map((p) => p.region).filter((r): r is string => !!r))].sort((a, b) => a.localeCompare(b, 'es'));
+  }
+
+  /** Las agencias de las personas a la vista (de la región elegida, si hay una), para el filtro. */
+  get agencias(): string[] {
+    const region = this.filtroPersonal.region;
+    return [...new Set(this.personas.filter((p) => !region || p.region === region).map((p) => p.agencia).filter((a): a is string => !!a))].sort((a, b) => a.localeCompare(b, 'es'));
   }
 
   get personasFiltradas(): PersonaEquipo[] {

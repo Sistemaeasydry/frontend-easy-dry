@@ -6,13 +6,15 @@ export interface FiltroPersonal {
   nivel: '' | 'JUNIOR' | 'SENIOR';
   /** Nombre de la región (Sierra, Costa…); vacío = todas. */
   region?: string;
+  /** Nombre de la agencia; vacío = todas. */
+  agencia?: string;
 }
 
-export const sinFiltroPersonal = (): FiltroPersonal => ({ departamento: '', nivel: '', region: '' });
+export const sinFiltroPersonal = (): FiltroPersonal => ({ departamento: '', nivel: '', region: '', agencia: '' });
 
 /** ¿La persona cumple los filtros de departamento (categoría de su rol) y nivel? */
-export function pasaFiltroPersonal(persona: { departamento?: string | null; nivel?: string | null; region?: string | null }, filtro: FiltroPersonal): boolean {
-  return (!filtro.departamento || persona.departamento === filtro.departamento) && (!filtro.nivel || persona.nivel === filtro.nivel) && (!filtro.region || persona.region === filtro.region);
+export function pasaFiltroPersonal(persona: { departamento?: string | null; nivel?: string | null; region?: string | null; agencia?: string | null }, filtro: FiltroPersonal): boolean {
+  return (!filtro.departamento || persona.departamento === filtro.departamento) && (!filtro.nivel || persona.nivel === filtro.nivel) && (!filtro.region || persona.region === filtro.region) && (!filtro.agencia || persona.agencia === filtro.agencia);
 }
 
 let siguienteId = 0;
@@ -49,6 +51,15 @@ let siguienteId = 0;
         </select>
       </div>
     }
+    @if (agencias.length) {
+      <div>
+        <label class="field-label" [attr.for]="uid + '-age'">Agencia</label>
+        <select [id]="uid + '-age'" class="field" [ngModel]="filtro.agencia ?? ''" (ngModelChange)="cambiar({ agencia: $event })">
+          <option value="">Todas</option>
+          @for (a of agencias; track a) { <option [value]="a">{{ a }}</option> }
+        </select>
+      </div>
+    }
   `,
 })
 export class RrhhFiltroPersonalComponent {
@@ -56,9 +67,12 @@ export class RrhhFiltroPersonalComponent {
   @Input({ required: true }) filtro!: FiltroPersonal;
   /** Regiones a ofrecer; sin ellas el filtro de región no se muestra. */
   @Input() regiones: readonly string[] = [];
+  /** Agencias a ofrecer; sin ellas el filtro de agencia no se muestra. */
+  @Input() agencias: readonly string[] = [];
   @Output() filtroChange = new EventEmitter<FiltroPersonal>();
 
   cambiar(cambio: Partial<FiltroPersonal>): void {
-    this.filtroChange.emit({ ...this.filtro, ...cambio });
+    // Al cambiar de región la agencia elegida puede ya no pertenecer a ella: se limpia.
+    this.filtroChange.emit({ ...this.filtro, ...(cambio.region !== undefined ? { agencia: '' } : {}), ...cambio });
   }
 }

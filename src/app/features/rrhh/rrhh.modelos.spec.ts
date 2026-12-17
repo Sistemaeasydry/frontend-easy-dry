@@ -1,6 +1,6 @@
 import { EvaluacionDiaApi, SemanaHorario, TimbradaApi } from '../../core/services/rrhh.service';
 import {
-  HORARIO_POR_DEFECTO, MAX_ADJUNTOS, MAX_ADJUNTO_BYTES, agruparPorDia, copiarSemana, filasDelRango, horasEntre, motivoAdjuntoInvalido, problemaDeSemana,
+  FILTROS_DIA, HORARIO_POR_DEFECTO, pasaFiltroDia, MAX_ADJUNTOS, MAX_ADJUNTO_BYTES, agruparPorDia, copiarSemana, filasDelRango, horasEntre, motivoAdjuntoInvalido, problemaDeSemana,
   resumenSemana, semanasIguales, textoHorasMinutos, textoMinutos, tipoAdjuntoDe, tipoEvidenciaDe,
 } from './rrhh.modelos';
 
@@ -117,5 +117,15 @@ describe('RRHH · horarios', () => {
     expect(filas[0].entrada?.tipo).toBe('ENTRADA');
     expect(filas[0].salida?.tipo).toBe('SALIDA');
     expect(filas[1].entrada).toBeNull();
+  });
+
+  it('filtra los días pendientes y en curso', () => {
+    const ids: string[] = FILTROS_DIA.map((f) => f.id);
+    expect(ids).toContain('PENDIENTE');
+    expect(ids).toContain('EN_CURSO');
+    const fila = (estado: string) => ({ estado } as never);
+    expect(pasaFiltroDia(fila('PENDIENTE'), 'PENDIENTE')).toBe(true);
+    expect(pasaFiltroDia(fila('EN_CURSO'), 'PENDIENTE')).toBe(false);
+    expect(pasaFiltroDia(fila('EN_CURSO'), 'EN_CURSO')).toBe(true);
   });
 });

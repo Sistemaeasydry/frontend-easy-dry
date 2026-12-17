@@ -231,7 +231,7 @@ export function contarPuntualidad(filas: readonly FilaDia[]): ConteoPuntualidad 
 }
 
 /** Filtro de días por estado. Atrasado, a tiempo y muy antes se refieren a la entrada, igual que los conteos. */
-export type FiltroDia = '' | 'ATRASADO' | 'A_TIEMPO' | 'MUY_ANTES' | 'SALIDA_MUY_ANTES' | 'SALIDA_ATRASADA' | 'INCOMPLETO' | 'SIN_MARCA';
+export type FiltroDia = '' | 'ATRASADO' | 'A_TIEMPO' | 'MUY_ANTES' | 'SALIDA_MUY_ANTES' | 'SALIDA_ATRASADA' | 'INCOMPLETO' | 'SIN_MARCA' | 'PENDIENTE' | 'EN_CURSO';
 
 export const FILTROS_DIA: ReadonlyArray<{ id: FiltroDia; nombre: string }> = [
   { id: '', nombre: 'Todos' },
@@ -242,6 +242,8 @@ export const FILTROS_DIA: ReadonlyArray<{ id: FiltroDia; nombre: string }> = [
   { id: 'SALIDA_ATRASADA', nombre: 'Salida con extras' },
   { id: 'INCOMPLETO', nombre: 'Incompleto' },
   { id: 'SIN_MARCA', nombre: 'Sin marca' },
+  { id: 'PENDIENTE', nombre: 'Pendiente' },
+  { id: 'EN_CURSO', nombre: 'En curso' },
 ];
 
 export function pasaFiltroDia(f: FilaDia, filtro: FiltroDia): boolean {
@@ -250,6 +252,8 @@ export function pasaFiltroDia(f: FilaDia, filtro: FiltroDia): boolean {
     case 'SALIDA_MUY_ANTES': return f.puntualidadSalida === 'MUY_ANTES';
     case 'SALIDA_ATRASADA': return f.puntualidadSalida === 'ATRASADO';
     case 'INCOMPLETO':
+    case 'PENDIENTE':
+    case 'EN_CURSO':
     case 'SIN_MARCA': return f.estado === filtro;
     default: return f.puntualidadEntrada === filtro;
   }

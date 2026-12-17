@@ -221,6 +221,8 @@ export interface PersonaEquipo {
   nivel?: string | null;
   /** Región de la persona (Sierra, Costa…): la propia o la de su agencia. */
   region?: string | null;
+  /** Agencia fija de la persona; null si no tiene (móvil, administración, bodega). */
+  agencia?: string | null;
   id: string;
   nombre: string;
   rol: string;
