@@ -164,10 +164,6 @@ const hoyLocal = (): string => {
               <div><label class="field-label" for="n-ph">Hasta *</label><input id="n-ph" name="ph" type="datetime-local" class="field" [(ngModel)]="nueva.hastaHora" [disabled]="enviando"></div>
             </div>
             <div><label class="field-label" for="n-mp">Motivo *</label><textarea id="n-mp" name="mp" class="field" rows="3" [(ngModel)]="nueva.motivo" maxlength="2000" [disabled]="enviando"></textarea></div>
-            <div>
-              <p class="field-label">Respaldo (opcional, por ejemplo el certificado médico)</p>
-              <app-rrhh-adjuntos [(elegidos)]="nueva.adjuntos" (ocupadoChange)="nueva.ocupado = $event" etiqueta="Adjuntar respaldo"></app-rrhh-adjuntos>
-            </div>
           }
           @if (nueva.tipo === 'VACACIONES') {
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -188,6 +184,11 @@ const hoyLocal = (): string => {
           @if (nueva.tipo === 'CERTIFICADO_LABORAL') {
             <div><label class="field-label" for="n-oc">¿Para qué lo necesitas? (opcional)</label><textarea id="n-oc" name="oc" class="field" rows="3" [(ngModel)]="nueva.motivo" maxlength="2000" [disabled]="enviando"></textarea></div>
           }
+
+          <div>
+            <p class="field-label">Adjunto * (obligatorio: foto o documento de respaldo{{ nueva.tipo === 'PERMISO' ? ', por ejemplo el certificado médico' : '' }})</p>
+            <app-rrhh-adjuntos [(elegidos)]="nueva.adjuntos" (ocupadoChange)="nueva.ocupado = $event" etiqueta="Adjuntar archivo"></app-rrhh-adjuntos>
+          </div>
 
           @if (errorNueva) { <p class="text-sm font-semibold text-rose-700" role="alert">{{ errorNueva }}</p> }
           <div class="flex flex-col-reverse sm:flex-row sm:justify-end gap-2">
@@ -499,7 +500,7 @@ export class RrhhSolicitudesComponent implements OnInit {
       if (!n.desdeHora || !n.hastaHora) { this.errorNueva = 'Indica desde y hasta cuándo es el permiso.'; return; }
       if (new Date(n.hastaHora).getTime() <= new Date(n.desdeHora).getTime()) { this.errorNueva = 'El fin del permiso debe ser posterior al inicio.'; return; }
       if (datos.motivo!.length < 3) { this.errorNueva = 'Escribe el motivo del permiso.'; return; }
-      Object.assign(datos, { permisoTipo: n.permisoTipo, desde: new Date(n.desdeHora).toISOString(), hasta: new Date(n.hastaHora).toISOString(), adjuntos: n.adjuntos.filter((a) => a.remoto).map((a) => ({ url: a.remoto, nombre: a.nombre })) });
+      Object.assign(datos, { permisoTipo: n.permisoTipo, desde: new Date(n.desdeHora).toISOString(), hasta: new Date(n.hastaHora).toISOString() });
     } else if (n.tipo === 'VACACIONES') {
       if (!n.desde || !n.hasta) { this.errorNueva = 'Indica el primer y el último día.'; return; }
       if (this.diasNueva < 1) { this.errorNueva = 'El último día no puede ser anterior al primero.'; return; }
@@ -513,6 +514,9 @@ export class RrhhSolicitudesComponent implements OnInit {
       if (datos.motivo!.length < 3) { this.errorNueva = `Escribe el motivo del ${nombre}.`; return; }
       Object.assign(datos, { monto: Number(n.monto) });
     }
+    const adjuntos = n.adjuntos.filter((a) => a.remoto).map((a) => ({ url: a.remoto, nombre: a.nombre }));
+    if (!adjuntos.length) { this.errorNueva = 'Adjunta al menos un archivo de respaldo (foto o documento).'; return; }
+    Object.assign(datos, { adjuntos });
     this.enviando = true;
     this.api.crearSolicitud(datos).subscribe({
       next: (s) => {
