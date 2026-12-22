@@ -39,7 +39,7 @@ import { DataTableCellDirective, DataTableComponent, TableColumn } from '../../s
 import { BUSQUEDA_DEBOUNCE_MS, BUSQUEDA_MIN_CARACTERES, PAGE_SIZE_INFINITO, PAGE_SIZE_TABLA } from '../../core/config/paginacion';
 import { ConsultaTabla, OrdenDir } from '../../core/models/paginacion.model';
 import { TablaServidor } from '../../core/utils/tabla-servidor';
-import { ConsultaFichas, MetaBodega, PersonalBodega, ResumenAlertas } from '../../core/services/inventario.service';
+import { ConsultaFichas, MetaBodega, MiStock, MiStockInsumo, PersonalBodega, ResumenAlertas } from '../../core/services/inventario.service';
 import { ListaInfinita } from '../../core/utils/lista-infinita';
 import { InfiniteScrollComponent } from '../../shared/components/infinite-scroll/infinite-scroll.component';
 import { StockUbicacionInsumosComponent } from './stock-ubicacion-insumos/stock-ubicacion-insumos.component';
@@ -99,6 +99,17 @@ import { nombreCompleto } from '../../core/utils/nombre-persona';
 
         <!-- Barra de Submenús Principales (orden por prioridad operativa) -->
         <div class="flex items-center gap-2 sm:gap-4 mt-5 pt-3 border-t border-slate-100 overflow-x-auto">
+          <!-- 0. Mi stock — el kit del pulidor o el stock de la agencia de quien trabaja en ella -->
+          <button
+            *ngIf="verMiStock"
+            (click)="activeTab = 'mi_stock'; cargarDatosDeTab('mi_stock')"
+            class="px-3 py-2 text-xs font-bold rounded-lg transition-colors flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+            [ngClass]="activeTab === 'mi_stock' ? 'bg-blue-50 text-easydry-blue font-extrabold shadow-2xs' : 'text-slate-600 hover:bg-slate-50'">
+            <i-lucide aria-hidden="true" name="boxes" class="w-4 h-4"></i-lucide>
+            <span>Mi stock</span>
+            <span *ngIf="miStock && miStock.resumen.enAlerta > 0" class="px-1.5 py-0.5 rounded-full text-xs bg-amber-100 text-amber-800 ml-1">{{ miStock.resumen.enAlerta }}</span>
+          </button>
+
           <!-- 1. Productos — catálogo de insumos (para el líder: los insumos de su propia agencia) -->
           <button
             *ngIf="puedeVerInventario && puedeSubProductos"
@@ -137,7 +148,7 @@ import { nombreCompleto } from '../../core/utils/nombre-persona';
           <!-- 4. Pulidores — kits de pulidores móviles y fijos (no para el líder: ver el stock de los
                pulidores de otras sedes/región no es suyo; el botón "Despachar" ya permite enviarles insumos) -->
           <button
-            *ngIf="puedeVerInventario && ((puedeVerKits && puedeSubPulidores) || isPulidor)"
+            *ngIf="puedeVerInventario && puedeVerKits && puedeSubPulidores && !soloMiKit"
             (click)="activeTab = 'pulidores'; cargarStockPulidoresResumen()"
             class="px-3 py-2 text-xs font-bold rounded-lg transition-colors flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
             [ngClass]="activeTab === 'pulidores' ? 'bg-cyan-50 text-cyan-800 font-extrabold border border-cyan-200 shadow-2xs' : 'text-slate-600 hover:bg-slate-50'">
@@ -204,6 +215,97 @@ import { nombreCompleto } from '../../core/utils/nombre-persona';
             <i-lucide aria-hidden="true" name="settings" class="w-4 h-4"></i-lucide>
             <span>Configuración</span>
           </button>
+        </div>
+      </div>
+
+      <!-- ============================================================== -->
+      <!-- MI STOCK: kit del pulidor o stock de mi agencia                -->
+      <!-- ============================================================== -->
+      <div *ngIf="activeTab === 'mi_stock'" class="space-y-5 animate-fade-in">
+        <div class="bg-white p-5 rounded-2xl border border-slate-100 shadow-easydry">
+          <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
+            <div>
+              <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-teal-50 border border-teal-200 text-teal-800 text-xs font-bold mb-2">
+                <i-lucide aria-hidden="true" [name]="miStock?.tipo === 'KIT' ? 'sparkles' : 'store'" class="w-3.5 h-3.5 text-teal-600"></i-lucide>
+                <span>{{ miStock?.subtitulo || (soloMiKit ? 'Pulidor' : 'Mi agencia') }}</span>
+              </div>
+              <h2 class="text-xl font-extrabold text-slate-900 font-outfit">{{ miStock?.titulo || (soloMiKit ? 'Mi kit' : 'Stock de mi agencia') }}</h2>
+              <p class="text-slate-500 text-xs mt-1 max-w-3xl">
+                {{ soloMiKit
+                  ? 'Los insumos que tienes en custodia. Se descuentan solos con cada servicio y suben cuando recibes un envío.'
+                  : 'Las existencias de los insumos de tu agencia. Se descuentan solos con cada orden de trabajo y suben cuando confirmas un envío.' }}
+              </p>
+            </div>
+            <button type="button" (click)="cargarMiStock(true)" [disabled]="miStockCargando"
+              class="px-3 py-2 text-xs font-bold rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-50 flex items-center gap-1.5 cursor-pointer disabled:opacity-50">
+              <i-lucide aria-hidden="true" name="refresh-cw" class="w-3.5 h-3.5" [class.animate-spin]="miStockCargando"></i-lucide>
+              Actualizar
+            </button>
+          </div>
+
+          <div *ngIf="miStock" class="grid grid-cols-3 gap-3 mt-4">
+            <div class="rounded-xl bg-slate-50 border border-slate-100 p-3 text-center">
+              <div class="text-2xl font-extrabold text-slate-900">{{ miStock.resumen.total }}</div>
+              <div class="text-[11px] font-bold text-slate-500 uppercase">Insumos</div>
+            </div>
+            <div class="rounded-xl bg-amber-50 border border-amber-100 p-3 text-center">
+              <div class="text-2xl font-extrabold text-amber-700">{{ miStock.resumen.enAlerta }}</div>
+              <div class="text-[11px] font-bold text-amber-700 uppercase">Con alerta</div>
+            </div>
+            <div class="rounded-xl bg-rose-50 border border-rose-100 p-3 text-center">
+              <div class="text-2xl font-extrabold text-rose-700">{{ miStock.resumen.sinStock }}</div>
+              <div class="text-[11px] font-bold text-rose-700 uppercase">Sin stock</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-100 shadow-easydry overflow-hidden">
+          <div class="p-4 flex flex-col sm:flex-row gap-3 sm:items-center justify-between border-b border-slate-100">
+            <input type="text" [(ngModel)]="miStockBusqueda" placeholder="Buscar por código o nombre…"
+              class="w-full sm:max-w-sm px-3.5 py-2 text-sm border border-slate-200 rounded-xl focus:ring-2 focus:ring-easydry-blue focus:border-easydry-blue">
+            <label class="inline-flex items-center gap-2 text-xs font-bold text-slate-600 cursor-pointer">
+              <input type="checkbox" [(ngModel)]="miStockSoloAlerta"> Solo los que necesitan reposición
+            </label>
+          </div>
+
+          <div *ngIf="miStockCargando && !miStock" class="p-8 text-center text-sm text-slate-500">Cargando tu stock…</div>
+          <div *ngIf="miStockError" class="p-6 text-center text-sm text-rose-700">
+            {{ miStockError }} <button type="button" class="ml-2 underline font-bold" (click)="cargarMiStock(true)">Reintentar</button>
+          </div>
+          <div *ngIf="miStock && miStockFiltrado.length === 0 && !miStockError" class="p-8 text-center text-sm text-slate-500">
+            {{ miStock.insumos.length === 0 ? 'Todavía no tienes insumos registrados aquí.' : 'Ningún insumo coincide con la búsqueda.' }}
+          </div>
+
+          <div *ngIf="miStockFiltrado.length > 0" class="overflow-x-auto">
+            <table class="w-full text-sm">
+              <thead class="bg-slate-50 text-[11px] uppercase text-slate-500">
+                <tr>
+                  <th class="text-left font-bold px-4 py-2.5">Código</th>
+                  <th class="text-left font-bold px-4 py-2.5">Producto</th>
+                  <th class="text-right font-bold px-4 py-2.5">Stock</th>
+                  <th class="text-right font-bold px-4 py-2.5">Mínimo</th>
+                  <th class="text-center font-bold px-4 py-2.5">Estado</th>
+                  <th class="text-right font-bold px-4 py-2.5">En camino</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100">
+                <tr *ngFor="let i of miStockFiltrado; trackBy: trackMiStock" class="hover:bg-slate-50/60">
+                  <td class="px-4 py-2.5 font-mono text-xs text-slate-600">{{ i.codigoSKU }}</td>
+                  <td class="px-4 py-2.5 font-bold text-slate-800">{{ i.nombre }}<span class="block text-[11px] font-medium text-slate-400">{{ i.tipoProducto }}</span></td>
+                  <td class="px-4 py-2.5 text-right">
+                    <span class="font-mono font-bold text-slate-900">{{ i.stockUnidades }} und</span>
+                    <span class="block text-[11px] text-slate-400 font-mono">{{ i.stockActual }} {{ i.unidad }}</span>
+                  </td>
+                  <td class="px-4 py-2.5 text-right font-mono text-xs text-slate-500">{{ i.stockMinimo }} {{ i.unidad }}</td>
+                  <td class="px-4 py-2.5 text-center">
+                    <span class="px-2 py-0.5 rounded-full text-[11px] font-bold"
+                      [ngClass]="i.estado === 'Óptimo' ? 'bg-emerald-100 text-emerald-800' : i.estado === 'Bajo' ? 'bg-amber-100 text-amber-800' : 'bg-rose-100 text-rose-800'">{{ i.estado }}</span>
+                  </td>
+                  <td class="px-4 py-2.5 text-right text-xs text-slate-500">{{ i.enTransitoUnidades ? (i.enTransitoUnidades + ' und') : '—' }}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
         </div>
       </div>
 
@@ -3925,7 +4027,7 @@ export class InventarioComponent implements OnInit, OnDestroy {
   }
 
   // Navegación
-  activeTab: 'productos' | 'bodegas' | 'agencias' | 'pulidores' | 'stock_bajo' | 'alertas_reabastecimiento' | 'movimientos' | 'consumo_servicios' | 'configuracion' | 'insumos_servicios' = 'productos';
+  activeTab: 'mi_stock' | 'productos' | 'bodegas' | 'agencias' | 'pulidores' | 'stock_bajo' | 'alertas_reabastecimiento' | 'movimientos' | 'consumo_servicios' | 'configuracion' | 'insumos_servicios' = 'productos';
 
   /** Trazabilidad de consumo por servicio (mismo permiso que el endpoint de consumos). */
   get puedeVerConsumoServicios(): boolean {
@@ -4054,7 +4156,7 @@ export class InventarioComponent implements OnInit, OnDestroy {
   // Cada pestaña se muestra solo si el rol tiene su sub-página.
   get puedeSubProductos(): boolean { return this.auth.puede('pagina.inventario.productos'); }
   /** El pulidor solo ve su propio kit: sin bodegas, agencias ni stock bajo de la red. */
-  private get soloMiKit(): boolean { return this.auth.tieneFuncion(FUNCION.PULIDOR); }
+  get soloMiKit(): boolean { return this.auth.tieneFuncion(FUNCION.PULIDOR); }
   get puedeSubBodegas(): boolean { return !this.soloMiKit && this.auth.puede('pagina.inventario.bodegas'); }
   get puedeSubPulidores(): boolean { return this.auth.puede('pagina.inventario.pulidores'); }
   get puedeSubAgencias(): boolean { return !this.soloMiKit && this.auth.puede('pagina.inventario.agencias'); }
@@ -4122,6 +4224,43 @@ export class InventarioComponent implements OnInit, OnDestroy {
   currentUser: any = null;
   isOperador: boolean = false;
   isPulidor: boolean = false;
+
+  // ── Mi stock (kit del pulidor o stock de mi agencia) ──
+  miStock: MiStock | null = null;
+  miStockCargando = false;
+  miStockError = '';
+  miStockBusqueda = '';
+  miStockSoloAlerta = false;
+
+  /** Pulidores, líderes, auxiliares y backups ven «Mi stock»: lo suyo, decidido por el servidor según su sesión. */
+  get verMiStock(): boolean {
+    return this.puedeVerInventario && (this.auth.tieneFuncion(FUNCION.PULIDOR) || this.auth.tieneFuncion(FUNCION.LIDER_AGENCIA));
+  }
+
+  get miStockFiltrado(): MiStockInsumo[] {
+    const q = this.miStockBusqueda.trim().toLowerCase();
+    return (this.miStock?.insumos ?? []).filter(
+      (i) => (!this.miStockSoloAlerta || i.estado !== 'Óptimo') && (!q || `${i.codigoSKU} ${i.nombre}`.toLowerCase().includes(q)),
+    );
+  }
+
+  trackMiStock = (_: number, i: MiStockInsumo) => i.insumoId;
+
+  cargarMiStock(forzar = false): void {
+    if (this.miStockCargando || (this.miStock && !forzar)) return;
+    this.miStockCargando = true;
+    this.miStockError = '';
+    this.inventarioService.getMiStock().subscribe({
+      next: (r) => {
+        this.miStock = r;
+        this.miStockCargando = false;
+      },
+      error: () => {
+        this.miStockCargando = false;
+        this.miStockError = 'No se pudo cargar tu stock.';
+      },
+    });
+  }
   isPulidorMovil: boolean = false;
   isPulidorFijo: boolean = false;
   /** Contexto: trabaja desde su agencia (despacha y recibe con el stock de su sede). */
@@ -4424,7 +4563,10 @@ export class InventarioComponent implements OnInit, OnDestroy {
       this.bodegaSeleccionadaId = this.bodegaSeleccionadaId || 'bod_central';
     }
 
-    if (this.isPulidor) {
+    if (this.verMiStock) {
+      // Lo primero que ven: su propio stock (kit o agencia).
+      this.activeTab = 'mi_stock';
+    } else if (this.isPulidor) {
       this.activeTab = 'pulidores';
     } else {
       // La primera pestaña es la primera sub-página que el rol tiene activa (el interruptor del rol manda).
@@ -5604,6 +5746,7 @@ export class InventarioComponent implements OnInit, OnDestroy {
     if (this.tabsInventarioCargadas.has(tab)) return;
     this.tabsInventarioCargadas.add(tab);
     switch (tab) {
+      case 'mi_stock': this.cargarMiStock(); break;
       case 'productos': this.abrirProductos(); break;
       case 'bodegas': this.cargarStockBodega(); break;
       case 'agencias': this.cargarStockAgencias(); break;

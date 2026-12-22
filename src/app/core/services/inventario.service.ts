@@ -80,6 +80,29 @@ export interface ConsultaInsumosBodega extends Partial<ConsultaTabla> {
   estado?: string;
 }
 
+/** Un insumo de «Mi stock». */
+export interface MiStockInsumo {
+  insumoId: string;
+  codigoSKU: string;
+  nombre: string;
+  tipoProducto: string;
+  unidad: string;
+  contenidoNeto: number;
+  stockActual: number;
+  stockUnidades: number;
+  stockMinimo: number;
+  estado: 'Óptimo' | 'Bajo' | 'Crítico' | 'Sin Stock';
+  enTransitoUnidades?: number;
+}
+
+export interface MiStock {
+  tipo: 'KIT' | 'AGENCIA' | 'SIN_UBICACION';
+  titulo: string;
+  subtitulo: string;
+  resumen: { total: number; enAlerta: number; sinStock: number };
+  insumos: MiStockInsumo[];
+}
+
 /** Datos de la bodega y métricas de TODOS sus insumos, que acompañan a cada página de `bodegas-resumen`. */
 export interface MetaBodega {
   bodega: any | null;
@@ -496,6 +519,11 @@ export class InventarioService {
         });
       })
     );
+  }
+
+  /** «Mi stock»: el kit del pulidor o el stock de la agencia de quien trabaja en ella. Lo decide el servidor por la sesión. */
+  public getMiStock(): Observable<MiStock> {
+    return this.http.post<MiStock>(apiUrl('/inventario/stock/mio'), {});
   }
 
   /** Página de insumos bajo el mínimo (orden: sku, nombre, tipo, stock, minimo, deficit, fecha). No captura errores. */
