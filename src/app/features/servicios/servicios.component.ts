@@ -238,6 +238,7 @@ import { RelevoResumenComponent } from './relevo-resumen.component';
                                 <span class="font-mono font-extrabold text-xs text-easydry-blue bg-easydry-blue/10 px-2.5 py-1 rounded-lg block w-fit">
                                   {{ item.ordenTrabajoOT || '—' }}
                                 </span>
+<span class="block text-[10px] font-mono text-slate-400 mt-0.5" title="Identificador interno: distingue servicios que comparten número de OT">ID interno: {{ idInterno(item) }}</span>
                                 @if (serviciosEnMismaOT(item) > 1) {
                                   <span class="mt-1 inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-xs font-extrabold bg-violet-50 text-violet-700 border border-violet-200"
                                     title="Esta OT tiene varios servicios registrados (una fila por servicio)">
@@ -417,6 +418,7 @@ import { RelevoResumenComponent } from './relevo-resumen.component';
                     <span class="font-mono font-extrabold text-xs text-easydry-blue bg-easydry-blue/10 px-2 py-0.5 rounded-md">
                       {{ item.ordenTrabajoOT || '—' }}
                     </span>
+<span class="block text-[10px] font-mono text-slate-400 mt-0.5" title="Identificador interno: distingue servicios que comparten número de OT">ID interno: {{ idInterno(item) }}</span>
                     @if (serviciosEnMismaOT(item) > 1) {
                       <span class="ml-1 px-1.5 py-0.5 rounded-md text-xs font-extrabold bg-violet-50 text-violet-700 border border-violet-200">
                         {{ serviciosEnMismaOT(item) }} servicios
@@ -544,6 +546,7 @@ import { RelevoResumenComponent } from './relevo-resumen.component';
                                 <span class="font-mono font-extrabold text-xs text-amber-900 bg-amber-100 px-2.5 py-1 rounded-lg block w-fit border border-amber-300">
                                   {{ extra.ordenTrabajoOT || extra.codigoSE }}
                                 </span>
+<span class="block text-[10px] font-mono text-slate-400 mt-0.5" title="Identificador interno: distingue servicios que comparten número de OT">ID interno: {{ idInterno(extra) }}</span>
                                 <span class="text-xs text-slate-500 font-mono mt-0.5 block" title="Fecha y hora de registro: la de creación, o la de inicio si la registró el propio pulidor">
                                   {{ extra.creadoPorOperador ? 'Registrada' : 'Creada' }} {{ (extra.registradoEn || extra.createdAt || extra.fechaProgramada) | date:'dd/MM/yyyy HH:mm' }}
                                 </span>
@@ -810,6 +813,7 @@ import { RelevoResumenComponent } from './relevo-resumen.component';
                     <span class="font-mono font-extrabold text-xs text-amber-900 bg-amber-100 px-2 py-0.5 rounded-md border border-amber-200">
                       {{ extra.ordenTrabajoOT || extra.codigoSE }}
                     </span>
+<span class="block text-[10px] font-mono text-slate-400 mt-0.5" title="Identificador interno: distingue servicios que comparten número de OT">ID interno: {{ idInterno(extra) }}</span>
                     <div class="font-bold text-slate-900 text-sm mt-1.5">{{ extra.vehiculoInfo?.marca }} {{ extra.vehiculoInfo?.modelo }}</div>
                     <div class="text-xs font-mono font-extrabold text-easydry-blue">{{ extra.vehiculoInfo?.placa || extra.placa }}</div>
                   </div>
@@ -5257,6 +5261,11 @@ export class ServiciosComponent implements OnInit, OnDestroy {
   }
 
   // ── Anular (servicios generales y especiales): motivo obligatorio, no se borra ──
+  /** Primeros caracteres del id del servidor: único aunque dos servicios compartan número de OT. */
+  idInterno(x: { id?: string | number | null }): string {
+    return String(x?.id ?? '').replace(/-/g, '').slice(0, 8).toUpperCase();
+  }
+
   abrirModalAnularGeneral(item: VehiculoServicio) {
     this.anularObjetivo = { tipo: 'general', id: item.id, titulo: `${item.placa} (${item.ordenTrabajoOT || 'sin OT'})` };
     this.motivoAnulacion = '';
