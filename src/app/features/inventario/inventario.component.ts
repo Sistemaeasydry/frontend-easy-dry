@@ -4053,9 +4053,11 @@ export class InventarioComponent implements OnInit, OnDestroy {
 
   // Cada pestaña se muestra solo si el rol tiene su sub-página.
   get puedeSubProductos(): boolean { return this.auth.puede('pagina.inventario.productos'); }
-  get puedeSubBodegas(): boolean { return this.auth.puede('pagina.inventario.bodegas'); }
+  /** El pulidor solo ve su propio kit: sin bodegas, agencias ni stock bajo de la red. */
+  private get soloMiKit(): boolean { return this.auth.tieneFuncion(FUNCION.PULIDOR); }
+  get puedeSubBodegas(): boolean { return !this.soloMiKit && this.auth.puede('pagina.inventario.bodegas'); }
   get puedeSubPulidores(): boolean { return this.auth.puede('pagina.inventario.pulidores'); }
-  get puedeSubAgencias(): boolean { return this.auth.puede('pagina.inventario.agencias'); }
+  get puedeSubAgencias(): boolean { return !this.soloMiKit && this.auth.puede('pagina.inventario.agencias'); }
   get puedeSubMovimientos(): boolean { return this.auth.puede('pagina.inventario.movimientos'); }
   get puedeSubConfiguracion(): boolean { return this.auth.puede('pagina.inventario.configuracion'); }
   get puedeReajustarBodega(): boolean { return this.auth.puede('inventario.reajustar'); }
@@ -4074,7 +4076,7 @@ export class InventarioComponent implements OnInit, OnDestroy {
 
   /** Estado de la bodega central (stock bajo): mismo permiso que 'stock-bajo/list'. */
   get puedeVerStockBajoBodegaCentral(): boolean {
-    return this.auth.puede('pagina.inventario.stock-bajo');
+    return !this.soloMiKit && this.auth.puede('pagina.inventario.stock-bajo');
   }
 
   /** Insumos de la sede del líder con alerta real (no “No necesario”). */
