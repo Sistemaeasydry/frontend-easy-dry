@@ -137,7 +137,7 @@ import { nombreCompleto } from '../../core/utils/nombre-persona';
           <!-- 4. Pulidores — kits de pulidores móviles y fijos (no para el líder: ver el stock de los
                pulidores de otras sedes/región no es suyo; el botón "Despachar" ya permite enviarles insumos) -->
           <button
-            *ngIf="puedeVerInventario && puedeVerKits && puedeSubPulidores"
+            *ngIf="puedeVerInventario && ((puedeVerKits && puedeSubPulidores) || isPulidor)"
             (click)="activeTab = 'pulidores'; cargarStockPulidoresResumen()"
             class="px-3 py-2 text-xs font-bold rounded-lg transition-colors flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
             [ngClass]="activeTab === 'pulidores' ? 'bg-cyan-50 text-cyan-800 font-extrabold border border-cyan-200 shadow-2xs' : 'text-slate-600 hover:bg-slate-50'">
@@ -4407,7 +4407,8 @@ export class InventarioComponent implements OnInit, OnDestroy {
     // Solo quien de verdad opera un kit propio (rol Pulidor o ámbito «solo lo propio») ve la vista de «mi kit».
     // Quien actúa por país, región o agencia ve el inventario de su alcance (el servidor ya lo limita).
     const kitPropio = this.auth.tieneFuncion(FUNCION.PULIDOR) || this.currentUser?.ambito === 'PROPIO';
-    this.isPulidor = this.isOperador && this.auth.puede('especiales.operar') && kitPropio && this.puedeVerKits;
+    // El pulidor se reconoce por la función de su rol (no por una lista de casillas): siempre ve su propio kit.
+    this.isPulidor = (this.auth.isPulidor() || (this.isOperador && this.auth.puede('especiales.operar') && kitPropio && this.puedeVerKits)) && this.puedeVerInventario;
     this.isPulidorMovil = this.isPulidor && !this.currentUser?.agenciaId;
     this.isPulidorFijo = this.isPulidor && !this.isPulidorMovil;
     this.operaDesdeAgencia = this.isOperador && !this.isPulidor && this.currentUser?.ambito === 'AGENCIA';
