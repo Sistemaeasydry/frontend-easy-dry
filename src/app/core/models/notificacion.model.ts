@@ -2,7 +2,7 @@
 export type NotificacionTipo = 'alerta' | 'info' | 'exito' | 'sistema';
 
 /** Módulo del sistema al que pertenece la notificación (permite agrupar y filtrar por área de trabajo). */
-export type NotificacionCategoria = 'inventario' | 'mantenimiento' | 'aprobaciones' | 'limpieza' | 'general';
+export type NotificacionCategoria = 'inventario' | 'mantenimiento' | 'aprobaciones' | 'limpieza' | 'servicios' | 'rrhh' | 'general';
 
 export interface Notificacion {
   id: number | string;

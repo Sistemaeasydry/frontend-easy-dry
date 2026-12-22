@@ -25,6 +25,8 @@ const CATEGORIA_LABEL: Record<NotificacionCategoria, string> = {
   mantenimiento: 'Mantenimiento',
   aprobaciones: 'Aprobaciones',
   limpieza: 'Limpieza',
+  servicios: 'Servicios y retos',
+  rrhh: 'RRHH',
   general: 'Sistema',
 };
 const CATEGORIA_BADGE: Record<NotificacionCategoria, string> = {
@@ -32,6 +34,8 @@ const CATEGORIA_BADGE: Record<NotificacionCategoria, string> = {
   mantenimiento: 'bg-violet-100 text-violet-700',
   aprobaciones: 'bg-easydry-blue/10 text-easydry-blue',
   limpieza: 'bg-teal-100 text-teal-700',
+  servicios: 'bg-sky-100 text-sky-700',
+  rrhh: 'bg-rose-100 text-rose-700',
   general: 'bg-slate-100 text-slate-600',
 };
 
@@ -366,6 +370,8 @@ export class NotificacionesComponent implements OnInit {
     { id: 'mantenimiento', label: 'Mantenimiento', icon: 'wrench' },
     { id: 'aprobaciones', label: 'Aprobaciones', icon: 'clipboard-check' },
     { id: 'limpieza', label: 'Limpieza', icon: 'sparkles' },
+    { id: 'servicios', label: 'Servicios y retos', icon: 'car' },
+    { id: 'rrhh', label: 'RRHH', icon: 'users' },
     { id: 'general', label: 'Sistema', icon: 'settings' },
   ];
 
@@ -474,6 +480,8 @@ export class NotificacionesComponent implements OnInit {
       mantenimiento: 0,
       aprobaciones: 0,
       limpieza: 0,
+      servicios: 0,
+      rrhh: 0,
       general: 0,
     };
     for (const n of this.notificaciones) c[n.categoria || 'general']++;
