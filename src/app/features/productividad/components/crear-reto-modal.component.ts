@@ -1,3 +1,5 @@
+import { firstValueFrom } from 'rxjs';
+import { StorageUploadService } from '../../../core/services/storage-upload.service';
 import { Component, EventEmitter, OnInit, Output, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -208,6 +210,14 @@ import {
             <label for="crear-reto-premio" class="campo">Premio *</label>
             <input id="crear-reto-premio" formControlName="premio" type="text" class="entrada font-bold" placeholder="Ej: Bono de $100, día libre">
           </div>
+          <div>
+            <label for="crear-reto-archivo" class="campo">Imagen o video (opcional, solo uno)</label>
+            <input id="crear-reto-archivo" type="file" accept="image/*,video/*" (change)="alElegirArchivo($event)" class="entrada text-xs">
+            @if (archivo) {
+              <p class="text-xs text-slate-500 mt-1">{{ archivo.name }} · {{ (archivo.size / 1048576).toFixed(1) }} MB
+                <button type="button" class="ml-2 text-red-600 font-bold" (click)="quitarArchivo()">Quitar</button></p>
+            }
+          </div>
           <div class="grid grid-cols-2 gap-3">
             <div>
               <label for="crear-reto-inicio" class="campo">Fecha inicio *</label>
@@ -289,6 +299,8 @@ export class CrearRetoModalComponent implements OnInit {
   /** false si el ámbito del usuario no permite crear retos (sin región asignada). */
   puedeCrear = true;
   guardando = false;
+  /** Imagen o video elegido para acompañar al reto (se sube al crearlo). */
+  archivo: File | null = null;
   cargandoPersonas = false;
   errorPersonas = '';
 
@@ -300,6 +312,7 @@ export class CrearRetoModalComponent implements OnInit {
   private retosService = inject(RetosService);
   private catalogoServiciosService = inject(CatalogoServiciosService);
   private toast = inject(ToastService);
+  private storage = inject(StorageUploadService);
 
   constructor() {
     const today = new Date().toISOString().split('T')[0];
@@ -472,6 +485,20 @@ export class CrearRetoModalComponent implements OnInit {
     return `Compiten ${quienes} (${donde}). Cuenta ${servicios}; se mide ${this.etiquetaMetrica[this.metrica].nombre.toLowerCase()}. ${gana}.${fechas}`;
   }
 
+  alElegirArchivo(ev: Event) {
+    const f = (ev.target as HTMLInputElement).files?.[0] ?? null;
+    if (f && !/^(image|video)\//.test(f.type)) {
+      this.toast.warning('Archivo no válido', 'Elige una imagen o un video.');
+      (ev.target as HTMLInputElement).value = '';
+      return;
+    }
+    this.archivo = f;
+  }
+
+  quitarArchivo() {
+    this.archivo = null;
+  }
+
   onSubmit() {
     if (!this.puedeEnviar) return;
     const val = this.form.getRawValue();
@@ -497,9 +524,30 @@ export class CrearRetoModalComponent implements OnInit {
 
     this.guardando = true;
     this.retosService.crearReto(nuevoReto).subscribe({
-      next: (reto) => {
+      next: async (reto) => {
+        // El archivo se sube ya con el id del reto (carpeta retos/<id>/) y se enlaza con una edición.
+        let final = reto;
+        if (this.archivo) {
+          try {
+            const esVideo = this.archivo.type.startsWith('video/');
+            const url = await this.storage.uploadMedia(this.archivo, {
+              category: 'RETOS',
+              type: esVideo ? 'VIDEO_RETO' : 'IMAGEN_RETO',
+              retoId: reto.id,
+              fileName: this.archivo.name,
+              contentType: this.archivo.type,
+            });
+            final = await firstValueFrom(this.retosService.editarReto(reto.id, {
+              titulo: reto.titulo, descripcion: reto.descripcion, premio: reto.premio,
+              fechaInicio: reto.fechaInicio, fechaFin: reto.fechaFin,
+              multimediaUrl: url, multimediaTipo: esVideo ? 'VIDEO' : 'IMAGEN',
+            }));
+          } catch {
+            this.toast.warning('Reto creado sin archivo', 'No se pudo subir la imagen o el video. Puedes agregarlo editando el reto.');
+          }
+        }
         this.guardando = false;
-        this.created.emit(reto);
+        this.created.emit(final);
       },
       error: (err) => {
         this.guardando = false;

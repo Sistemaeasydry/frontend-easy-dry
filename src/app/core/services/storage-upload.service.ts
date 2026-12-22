@@ -21,7 +21,8 @@ export type StorageCategory =
   | 'INVENTARIO_ENVIOS'
   | 'AUDITORIAS'
   | 'RRHH'
-  | 'PERFIL_USUARIO';
+  | 'PERFIL_USUARIO'
+  | 'RETOS';
 
 export type MediaEvidenceType =
   | 'FOTO_INGRESO'
@@ -51,7 +52,9 @@ export type MediaEvidenceType =
   | 'VIDEO_TAREA'
   | 'DOCUMENTO_TAREA'
   | 'FOTO_DOTACION'
-  | 'FOTO_PERFIL';
+  | 'FOTO_PERFIL'
+  | 'IMAGEN_RETO'
+  | 'VIDEO_RETO';
 
 export interface UploadTicket {
   ticketId: string;
@@ -85,6 +88,8 @@ export interface UploadMediaOptions {
   /** Evidencias de auditorías: el módulo y el informe o auditoría al que pertenecen (sin id aún = «borrador»). */
   auditoriaTipo?: 'informes' | '5s';
   auditoriaId?: string;
+  /** Retos: el reto al que pertenece la imagen o el video. */
+  retoId?: string;
   clientUuid?: string;
   fileName?: string;
   contentType?: string;
@@ -115,11 +120,6 @@ export class StorageUploadService {
    * obteniendo un ticket firmado y realizando la transferencia binaria PUT.
    */
   async uploadMedia(fileOrBlob: Blob | File, options: UploadMediaOptions): Promise<string> {
-    const maxSizeBytes = 100 * 1024 * 1024; // 100 MB
-    if (fileOrBlob.size > maxSizeBytes) {
-      throw new Error(`El archivo supera el límite de ${Math.round(maxSizeBytes / (1024 * 1024))} MB.`);
-    }
-
     let rawType = options.contentType || fileOrBlob.type || (options.type.startsWith('VIDEO_') ? 'video/mp4' : 'application/octet-stream');
     if (rawType.includes('webm')) rawType = 'video/webm';
     else if (rawType.includes('mp4')) rawType = 'video/mp4';
@@ -144,6 +144,7 @@ export class StorageUploadService {
       envioEtapa: options.envioEtapa,
       auditoriaTipo: options.auditoriaTipo,
       auditoriaId: options.auditoriaId,
+      retoId: options.retoId,
       clientUuid: options.clientUuid,
       fileName,
       contentType,
@@ -287,7 +288,7 @@ export class StorageUploadService {
     if (trimmed.includes('amazonaws.com/')) return trimmed.split('amazonaws.com/')[1]?.split('?')[0] || '';
     if (trimmed.startsWith('/uploads/')) return trimmed.replace(/^\/uploads\//, '').split('?')[0];
     if (trimmed.startsWith('uploads/')) return trimmed.replace(/^uploads\//, '').split('?')[0];
-    if (/^(agencias|catalogo|usuarios|maquinaria|rrhh|thumbs|view)\//.test(trimmed)) {
+    if (/^(agencias|catalogo|usuarios|maquinaria|rrhh|retos|thumbs|view)\//.test(trimmed)) {
       return trimmed.split('?')[0];
     }
     return '';

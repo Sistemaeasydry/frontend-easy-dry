@@ -10,6 +10,7 @@ import { AgenciaService } from '../../core/services/agencia.service';
 import { AuthService } from '../../core/services/auth.service';
 import { Agencia } from '../../core/models';
 import { SucursalService } from '../../core/services/sucursal.service';
+import { StorageUploadService } from '../../core/services/storage-upload.service';
 import { RetosService } from '../../core/services/retos.service';
 import { DashboardOperativoService } from '../../core/services/dashboard-operativo.service';
 import { ToastService } from '../../shared/services/toast.service';
@@ -281,6 +282,16 @@ import {
                 <label for="reto-edit-premio" class="block text-xs font-bold text-slate-600 mb-1.5">Premio</label>
                 <input id="reto-edit-premio" type="text" [(ngModel)]="formEditarReto.premio" maxlength="300" class="w-full px-3.5 py-2.5 text-sm border border-slate-200 rounded-xl focus:ring-2 focus:ring-easydry-blue focus:border-easydry-blue">
               </div>
+              <div>
+                <label for="reto-edit-archivo" class="block text-xs font-bold text-slate-600 mb-1.5">Imagen o video (solo uno)</label>
+                @if (retoToEditar?.multimediaUrl && !quitarMultimediaEdicion && !archivoEdicion) {
+                  <p class="text-xs text-slate-500 mb-1.5">Ya tiene {{ retoToEditar?.multimediaTipo === 'VIDEO' ? 'un video' : 'una imagen' }}.
+                    <button type="button" class="ml-1 text-red-600 font-bold" (click)="quitarMultimediaEdicion = true">Quitar</button></p>
+                }
+                @if (quitarMultimediaEdicion) { <p class="text-xs text-amber-700 mb-1.5">Se quitará al guardar.</p> }
+                <input id="reto-edit-archivo" type="file" accept="image/*,video/*" (change)="alElegirArchivoEdicion($event)" class="w-full text-xs">
+                <p class="text-[11px] text-slate-400 mt-1">Si eliges uno nuevo, reemplaza al anterior.</p>
+              </div>
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                 <div>
                   <label for="reto-edit-inicio" class="block text-xs font-bold text-slate-600 mb-1.5">Inicio *</label>
@@ -319,6 +330,13 @@ import {
             </div>
             <div class="flex-1 overflow-y-auto px-6 py-4 space-y-4 text-sm text-slate-700">
               @if (retoDetalle.descripcion) { <p>{{ retoDetalle.descripcion }}</p> }
+              @if (detalleMediaUrl) {
+                @if (retoDetalle.multimediaTipo === 'VIDEO') {
+                  <video [src]="detalleMediaUrl" controls class="w-full rounded-xl max-h-72 bg-black"></video>
+                } @else {
+                  <img [src]="detalleMediaUrl" alt="Imagen del reto" class="w-full rounded-xl max-h-72 object-contain bg-slate-50">
+                }
+              }
               <dl class="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1.5 text-xs">
                 <dt class="font-bold text-slate-500">Premio</dt><dd>{{ retoDetalle.premio || '—' }}</dd>
                 <dt class="font-bold text-slate-500">Compiten</dt><dd>{{ participantesDe(retoDetalle) }}</dd>
@@ -704,6 +722,10 @@ export class ProductividadComponent implements OnInit, OnDestroy {
   retoToEditar: Reto | null = null;
   formEditarReto = { titulo: '', descripcion: '', premio: '', fechaInicio: '', fechaFin: '' };
   retoDetalle: Reto | null = null;
+  /** URL ya resuelta (temporal) de la imagen o el video del reto abierto. */
+  detalleMediaUrl = '';
+  archivoEdicion: File | null = null;
+  quitarMultimediaEdicion = false;
   detalleRanking: RankingReto | null = null;
   detalleCargando = false;
   detalleError = '';
@@ -734,6 +756,7 @@ export class ProductividadComponent implements OnInit, OnDestroy {
   private retosService = inject(RetosService);
   private dashboardOperativoService = inject(DashboardOperativoService);
   private toast = inject(ToastService);
+  private storage = inject(StorageUploadService);
 
   // Permisos: los mismos que exige el servidor en cada endpoint.
   get canCreateReto(): boolean { return this.authService.puede('productividad.retos.crear'); }
@@ -981,6 +1004,10 @@ export class ProductividadComponent implements OnInit, OnDestroy {
   /** Detalle de un reto (en el historial: ganadores guardados y clasificación final). */
   verDetalleReto(reto: Reto): void {
     this.retoDetalle = reto;
+    this.detalleMediaUrl = '';
+    if (reto.multimediaUrl) {
+      void this.storage.resolveMediaUrl(reto.multimediaUrl).then((u) => { if (this.retoDetalle?.id === reto.id) this.detalleMediaUrl = u; });
+    }
     this.detalleRanking = null;
     this.detalleError = '';
     this.detalleCargando = true;
@@ -1005,6 +1032,8 @@ export class ProductividadComponent implements OnInit, OnDestroy {
 
   iniciarEditarReto(reto: Reto) {
     this.retoToEditar = reto;
+    this.archivoEdicion = null;
+    this.quitarMultimediaEdicion = false;
     this.formEditarReto = {
       titulo: reto.titulo,
       descripcion: reto.descripcion || '',
@@ -1015,7 +1044,17 @@ export class ProductividadComponent implements OnInit, OnDestroy {
     this.showEditarModal = true;
   }
 
-  confirmarEditarReto() {
+  alElegirArchivoEdicion(ev: Event) {
+    const f = (ev.target as HTMLInputElement).files?.[0] ?? null;
+    if (f && !/^(image|video)\//.test(f.type)) {
+      this.toast.warning('Archivo no válido', 'Elige una imagen o un video.');
+      (ev.target as HTMLInputElement).value = '';
+      return;
+    }
+    this.archivoEdicion = f;
+  }
+
+  async confirmarEditarReto() {
     const reto = this.retoToEditar;
     if (!reto) return;
     const f = this.formEditarReto;
@@ -1028,7 +1067,27 @@ export class ProductividadComponent implements OnInit, OnDestroy {
       return;
     }
     this.guardandoEdicionReto = true;
-    this.retosService.editarReto(reto.id, { ...f, titulo: f.titulo.trim() }).subscribe({
+    let multimedia: { multimediaUrl?: string; multimediaTipo?: 'IMAGEN' | 'VIDEO' } = {};
+    if (this.archivoEdicion) {
+      try {
+        const esVideo = this.archivoEdicion.type.startsWith('video/');
+        const url = await this.storage.uploadMedia(this.archivoEdicion, {
+          category: 'RETOS',
+          type: esVideo ? 'VIDEO_RETO' : 'IMAGEN_RETO',
+          retoId: reto.id,
+          fileName: this.archivoEdicion.name,
+          contentType: this.archivoEdicion.type,
+        });
+        multimedia = { multimediaUrl: url, multimediaTipo: esVideo ? 'VIDEO' : 'IMAGEN' };
+      } catch {
+        this.guardandoEdicionReto = false;
+        this.toast.error('No se pudo subir el archivo', 'Revisa tu conexión e inténtalo de nuevo.');
+        return;
+      }
+    } else if (this.quitarMultimediaEdicion) {
+      multimedia = { multimediaUrl: '' };
+    }
+    this.retosService.editarReto(reto.id, { ...f, titulo: f.titulo.trim(), ...multimedia }).subscribe({
       next: () => {
         this.guardandoEdicionReto = false;
         this.showEditarModal = false;

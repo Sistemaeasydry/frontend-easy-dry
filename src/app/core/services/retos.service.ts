@@ -76,7 +76,7 @@ export class RetosService {
   }
 
   /** Corrige título, descripción, premio y vigencia de un reto activo. */
-  editarReto(id: string, datos: { titulo: string; descripcion: string; premio: string; fechaInicio: string; fechaFin: string }): Observable<Reto> {
+  editarReto(id: string, datos: { titulo: string; descripcion: string; premio: string; fechaInicio: string; fechaFin: string; multimediaUrl?: string; multimediaTipo?: 'IMAGEN' | 'VIDEO' }): Observable<Reto> {
     return this.http.post<any>(apiUrl('/retos/update'), { id, ...datos }).pipe(
       map((item) => this.mapReto(item)),
     );
@@ -103,6 +103,8 @@ export class RetosService {
       titulo: String(item.titulo || ''),
       descripcion: String(item.descripcion || ''),
       premio: String(item.premio || ''),
+      multimediaUrl: item.multimediaUrl || null,
+      multimediaTipo: item.multimediaTipo === 'VIDEO' ? 'VIDEO' : item.multimediaTipo === 'IMAGEN' ? 'IMAGEN' : null,
       fechaInicio: String(item.fechaInicio || '').slice(0, 10),
       fechaFin: String(item.fechaFin || '').slice(0, 10),
       regiones: lista(item.regiones),

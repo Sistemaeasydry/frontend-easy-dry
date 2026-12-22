@@ -19,6 +19,9 @@ export interface Reto {
   titulo: string;
   descripcion: string;
   premio: string;
+  /** Una sola imagen o video del reto (en S3, carpeta retos/). */
+  multimediaUrl?: string | null;
+  multimediaTipo?: 'IMAGEN' | 'VIDEO' | null;
   fechaInicio: string; // ISO string (YYYY-MM-DD)
   fechaFin: string;    // ISO string (YYYY-MM-DD)
   regiones: string[];  // Ej: ['Todas'] o ['Sierra', 'Costa']
