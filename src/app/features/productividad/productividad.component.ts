@@ -99,6 +99,20 @@ import {
               </div>
             </div>
 
+            <!-- Imagen o video del reto (si lo tiene); el carrusel se detiene mientras el video se reproduce -->
+            @if (retoActual.multimediaUrl && mediaDe(retoActual)) {
+              <div class="relative z-10 px-2 md:px-4 mb-6 flex justify-center">
+                @if (retoActual.multimediaTipo === 'VIDEO') {
+                  <video [src]="mediaDe(retoActual)" controls playsinline preload="metadata"
+                         (play)="stopCarousel()" (pause)="startCarousel()" (ended)="startCarousel()"
+                         class="w-full max-w-3xl max-h-80 rounded-2xl border border-slate-700/70 bg-black shadow-lg"></video>
+                } @else {
+                  <img [src]="mediaDe(retoActual)" [alt]="'Imagen del reto ' + retoActual.titulo"
+                       class="w-full max-w-3xl max-h-80 object-contain rounded-2xl border border-slate-700/70 bg-black/40 shadow-lg">
+                }
+              </div>
+            }
+
             <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 relative z-10 flex-1 px-2 md:px-4">
               
               <!-- Detalles del Premio -->
@@ -768,6 +782,22 @@ export class ProductividadComponent implements OnInit, OnDestroy {
   readonly resumenGanador = resumenGanador;
   readonly formatearValor = formatearValorReto;
 
+  /** Direcciones ya resueltas (temporales) de la imagen o el video de cada reto, por id. */
+  private readonly mediaUrls = new Map<string, string>();
+  private readonly resolviendoMedia = new Set<string>();
+
+  /** URL lista para <img>/<video> del archivo del reto; vacía hasta que se resuelve (el archivo es privado). */
+  mediaDe(reto: Reto | undefined): string {
+    if (!reto?.multimediaUrl) return '';
+    const listo = this.mediaUrls.get(reto.id);
+    if (listo !== undefined) return listo;
+    if (!this.resolviendoMedia.has(reto.id)) {
+      this.resolviendoMedia.add(reto.id);
+      void this.storage.resolveMediaUrl(reto.multimediaUrl).then((u) => { this.mediaUrls.set(reto.id, u); });
+    }
+    return '';
+  }
+
   get retoActual(): Reto {
     return this.retosActivos[this.currentRetoIndex];
   }
@@ -858,6 +888,8 @@ export class ProductividadComponent implements OnInit, OnDestroy {
     this.retosTabla.refrescar();
 
     this.retosService.getRetosVisibles().subscribe(retos => {
+      this.mediaUrls.clear();
+      this.resolviendoMedia.clear();
       this.retosActivos = retos;
       this.currentRetoIndex = 0;
       this.cargarRankingRetoActual();
