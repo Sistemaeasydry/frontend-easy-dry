@@ -3294,11 +3294,12 @@ export class ServiciosComponent implements OnInit, OnDestroy {
     return ids.length ? ids.join(',') : '__sin_coincidencia__';
   }
 
-  private operadorIdFiltro(): string {
-    const nombre = this.neutro(this.filtrosGlobales.operador, 'Todos', 'TODOS');
-    if (!nombre) return '';
-    const op = this.operadores.find((o) => (o.nombre || o.cedula) === nombre);
-    return op ? String(op.id) : '__sin_coincidencia__';
+  /**
+   * El filter-bar trae los lavadores y pulidores del servidor por páginas: la lista local `operadores` no los tiene todos
+   * (ni a los pulidores fijos), así que se filtra por NOMBRE en el servidor en lugar de buscar un id aquí.
+   */
+  private operadorNombreFiltro(): string | undefined {
+    return this.neutro(this.filtrosGlobales.operador, 'Todos', 'TODOS') || undefined;
   }
 
   private servicioIdFiltro(): number | undefined {
@@ -3341,7 +3342,6 @@ export class ServiciosComponent implements OnInit, OnDestroy {
     const region = this.regionIdFiltro();
     const cliente = this.clienteIdFiltro();
     const bahia = this.bahiaIdsFiltro();
-    const operador = this.operadorIdFiltro();
     return {
       sortField: this.esEscritorio ? this.sortFieldG : 'fecha',
       sortOrder: this.esEscritorio ? this.sortOrderG : 'desc',
@@ -3351,7 +3351,7 @@ export class ServiciosComponent implements OnInit, OnDestroy {
       regionId: region || alcance.regionId,
       clienteId: cliente || undefined,
       bahiaId: bahia || undefined,
-      operadorId: operador || undefined,
+      operadorNombre: this.operadorNombreFiltro(),
       servicioId: this.servicioIdFiltro(),
       ...this.rangoFechasIso(),
     };
@@ -3370,7 +3370,6 @@ export class ServiciosComponent implements OnInit, OnDestroy {
     const alcance = this.alcanceEspeciales();
     const agencia = this.agenciaIdFiltro();
     const region = this.regionIdFiltro();
-    const operador = this.operadorIdFiltro();
     const tipo = this.neutro(this.filtrosGlobales.servicio, 'Todos', 'TODOS');
     return {
       sortField: this.esEscritorio ? this.sortFieldE : null,
@@ -3379,7 +3378,8 @@ export class ServiciosComponent implements OnInit, OnDestroy {
       estado: this.estadoEspecialesServidor(),
       agenciaId: agencia || alcance.agenciaId,
       regionId: region || alcance.regionId,
-      operadorId: alcance.operadorId || operador || undefined,
+      operadorId: alcance.operadorId || undefined,
+      operadorNombre: alcance.operadorId ? undefined : this.operadorNombreFiltro(),
       tipoServicio: tipo || undefined,
       ticket: this.filtroTicketExtras === 'TODOS' ? undefined : this.filtroTicketExtras,
       ...this.rangoFechasIso(),

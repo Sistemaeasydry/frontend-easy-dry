@@ -20,6 +20,8 @@ export interface ConsultaExtras {
   agenciaId?: string;
   regionId?: string;
   operadorId?: string;
+  /** Nombre del pulidor (palabras en nombre o apellido): coincide con el responsable y con los asignados. */
+  operadorNombre?: string;
   tipoServicio?: string;
   /** ISO 8601 (inicio del día local) */
   fechaDesde?: string;
@@ -163,7 +165,7 @@ export class ServiciosExtrasService {
     if (c.sortField) { body['sortField'] = c.sortField; body['sortOrder'] = c.sortOrder || 'desc'; }
     const texto = (c.search || '').trim();
     if (texto.length >= 2) body['search'] = texto;
-    const claves: (keyof ConsultaExtras)[] = ['estado', 'agenciaId', 'regionId', 'operadorId', 'tipoServicio', 'fechaDesde', 'fechaHasta', 'ticket'];
+    const claves: (keyof ConsultaExtras)[] = ['estado', 'agenciaId', 'regionId', 'operadorId', 'operadorNombre', 'tipoServicio', 'fechaDesde', 'fechaHasta', 'ticket'];
     for (const k of claves) {
       const v = c[k];
       if (v !== undefined && v !== null && v !== '') body[k] = v;
