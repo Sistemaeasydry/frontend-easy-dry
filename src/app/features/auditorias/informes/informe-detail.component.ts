@@ -140,7 +140,8 @@ import { nombreCompleto } from '../../../core/utils/nombre-persona';
                     <span class="badge" [ngClass]="clasePlan(p.estadoEfectivo || p.estado)">{{ nombrePlan(p.estadoEfectivo || p.estado) }}</span>
                   </div>
                   <p>{{ p.accionRequerida || '—' }}</p>
-                  <p class="text-xs text-slate-500">Responsable: {{ p.personaResponsable || i.agencia.nombre }} · Creado: {{ p.fechaCompromiso ? (p.fechaCompromiso | date:'dd/MM/yyyy') : '—' }}</p>
+                  <p class="text-xs text-slate-500">Tarea para: {{ p.responsableNombre || p.personaResponsable || i.agencia.nombre }} · Fecha límite: {{ p.fechaCompromiso ? (p.fechaCompromiso | date:'dd/MM/yyyy') : '—' }}</p>
+                  @if (p.categoria === 'MANTENIMIENTO') { <p class="text-xs font-semibold text-slate-700">Mantenimiento de: @for (m of p.maquinas ?? []; track m.id) { <span class="inline-block mr-2">{{ m.codigo }} · {{ m.nombre }}</span> }</p> }
                   @if (p.observaciones) { <p class="text-slate-600">{{ p.observaciones }}</p> }
                   <div class="flex flex-wrap gap-2">@for (f of p.evidenciaCumplimiento; track f) { <img [appThumb]="f" [appVerMedia]="f" class="w-16 h-16 object-cover rounded-lg border border-slate-200" alt="Evidencia de cumplimiento"> }</div>
                   @if (i.permisos.puedeSeguimiento && puedeSeguir) {

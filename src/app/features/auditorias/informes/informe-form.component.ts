@@ -27,6 +27,8 @@ import {
 import { EvidenciasFotosComponent } from '../shared/evidencias-fotos.component';
 import { InformeAdjuntosComponent } from './informe-adjuntos.component';
 import { PersonaAsignable, RrhhService } from '../../../core/services/rrhh.service';
+import { MaquinariaService } from '../../../core/services/maquinaria.service';
+import { Maquinaria } from '../../../core/models';
 import { FirmaModalComponent, type FirmaCapturada } from '../shared/firma-modal.component';
 import { FirmaImagenComponent } from '../shared/firma-imagen.component';
 import { SelectSearchComponent } from '../../../shared/components/select-search/select-search.component';
@@ -238,16 +240,42 @@ const aLocal = (iso: string) => {
                   <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div class="sm:col-span-2"><label class="field-label">Descripción del problema *</label><textarea class="field" rows="2" [(ngModel)]="p.problema" [disabled]="!contenidoEditable"></textarea></div>
                     <div class="sm:col-span-2"><label class="field-label">Acción requerida</label><textarea class="field" rows="2" [(ngModel)]="p.accionRequerida" [disabled]="!contenidoEditable"></textarea></div>
-                    <p class="sm:col-span-2 text-xs font-semibold text-slate-500">Responsable: la agencia del informe · Fecha: el día en que se crea el plan.</p>
-                    @if (puedeAsignarTareas) {
-                    <div class="sm:col-span-2 rounded-lg border border-violet-200 bg-violet-50/70 p-3">
-                      <label class="field-label" [attr.for]="'plan-resp-' + $index">Enviar como tarea a (opcional)</label>
-                      <select [id]="'plan-resp-' + $index" class="field" [ngModel]="p.responsableId ?? ''" (ngModelChange)="elegirResponsable(p, $event)" [disabled]="!editable">
-                        <option value="">Nadie (no genera tarea)</option>
-                        @for (o of responsablesRrhh; track o.id) { <option [value]="o.id">{{ o.nombre }} · {{ o.rol }}@if (o.agencia) { · {{ o.agencia }} }</option> }
-                      </select>
-                      <p class="text-[11px] text-violet-900 mt-1">RRHH. Al guardar el informe de forma definitiva, este plan se le asigna como tarea y le llega el aviso. Incluye a Admin y Super Admin.</p>
+                    <div class="sm:col-span-2 rounded-lg border border-violet-200 bg-violet-50/70 p-3 grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div>
+                        <label class="field-label" [attr.for]="'plan-resp-' + $index">Asignar la tarea a *</label>
+                        @if (puedeAsignarTareas) {
+                        <select [id]="'plan-resp-' + $index" class="field" [ngModel]="p.responsableId ?? ''" (ngModelChange)="elegirResponsable(p, $event)" [disabled]="!contenidoEditable">
+                          <option value="">Elige a quién…</option>
+                          @for (o of responsablesRrhh; track o.id) { <option [value]="o.id">{{ o.nombre }} · {{ o.rol }}@if (o.agencia) { · {{ o.agencia }} }</option> }
+                        </select>
+                        } @else {
+                        <p class="text-xs font-semibold text-rose-700">Tu rol no puede asignar tareas: pide a un administrador que lo active para guardar el informe.</p>
+                        }
+                      </div>
+                      <div>
+                        <label class="field-label" [attr.for]="'plan-fecha-' + $index">Fecha límite *</label>
+                        <input [id]="'plan-fecha-' + $index" type="date" class="field" [(ngModel)]="p.fechaCompromiso" [min]="hoyIso" [disabled]="!contenidoEditable">
+                      </div>
+                      <p class="sm:col-span-2 text-[11px] text-violet-900">Todo plan de acción genera una tarea en RRHH: al guardar el informe de forma definitiva le llega el aviso, y cuando la tarea se completa el plan queda completado.</p>
                     </div>
+                    <div class="sm:col-span-2">
+                      <label class="field-label" [attr.for]="'plan-cat-' + $index">Tipo de plan</label>
+                      <select [id]="'plan-cat-' + $index" class="field" [ngModel]="p.categoria ?? 'GENERAL'" (ngModelChange)="elegirCategoria(p, $event)" [disabled]="!contenidoEditable">
+                        <option value="GENERAL">General</option>
+                        <option value="MANTENIMIENTO">Mantenimiento de maquinaria y equipos</option>
+                      </select>
+                    </div>
+                    @if (p.categoria === 'MANTENIMIENTO') {
+                    <fieldset class="sm:col-span-2 rounded-lg border border-slate-200 bg-white p-3" [disabled]="!contenidoEditable">
+                      <legend class="field-label px-1">Máquinas del mantenimiento * ({{ p.maquinariaIds?.length ?? 0 }})</legend>
+                      @if (!form.agenciaId) { <p class="text-xs text-slate-500">Elige primero la agencia.</p> }
+                      @else if (!maquinasAgencia.length) { <p class="text-xs text-slate-500">La agencia no tiene máquinas registradas.</p> }
+                      <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 max-h-48 overflow-y-auto">
+                        @for (m of maquinasAgencia; track m.id) {
+                          <label class="flex items-center gap-2 text-sm"><input type="checkbox" [checked]="p.maquinariaIds?.includes('' + m.id)" (change)="alternarMaquina(p, '' + m.id)"> <span>{{ m.codigo }} · {{ m.nombre }}</span></label>
+                        }
+                      </div>
+                    </fieldset>
                     }
                   </div>
                   <div><label class="field-label">Evidencia de cumplimiento</label>
@@ -497,6 +525,7 @@ export class InformeFormComponent implements OnInit, OnDestroy {
   private readonly location = inject(Location);
   /** RRHH: a quién se le puede asignar la tarea de un plan de acción (personas activas del alcance de quien hace el informe). */
   private readonly rrhh = inject(RrhhService);
+  private readonly maquinariaApi = inject(MaquinariaService);
   responsablesRrhh: PersonaAsignable[] = [];
   get puedeAsignarTareas(): boolean { return this.auth.puede('rrhh.tareas.asignar'); }
   nombreResponsable(id: string): string { return this.responsablesRrhh.find((p) => p.id === id)?.nombre ?? 'el responsable elegido'; }
@@ -612,6 +641,11 @@ export class InformeFormComponent implements OnInit, OnDestroy {
       if (x.tipo === 'RECEPCION') continue; // la firma el Admin al aprobar
       if (!x.firmada) f.push(`la firma de ${x.etiqueta.toLowerCase()}`);
     }
+    this.form.planes.filter((p) => p.problema.trim()).forEach((p, i) => {
+      if (!p.responsableId) f.push(`el plan de acción ${i + 1}: a quién se le asigna`);
+      if (!p.fechaCompromiso) f.push(`el plan de acción ${i + 1}: la fecha límite`);
+      if (p.categoria === 'MANTENIMIENTO' && !p.maquinariaIds?.length) f.push(`el plan de acción ${i + 1}: las máquinas del mantenimiento`);
+    });
     if (!this.detalle) f.push('las tres firmas');
     return f;
   }
@@ -803,8 +837,9 @@ export class InformeFormComponent implements OnInit, OnDestroy {
       calificacion: d.calificacion,
       novedades: d.novedades.map((n) => ({ ...n, fotos: [...n.fotos] })),
       actividades: d.actividades.map((a) => ({ ...a, fotos: [...a.fotos] })),
-      planes: d.planes.map((p) => ({ ...p, evidenciaCumplimiento: [...p.evidenciaCumplimiento] })),
+      planes: d.planes.map(({ maquinas: _m, responsableNombre: _r, ...p }) => ({ ...p, evidenciaCumplimiento: [...p.evidenciaCumplimiento], categoria: p.categoria ?? 'GENERAL', maquinariaIds: [...(p.maquinariaIds ?? [])] })),
     };
+    this.cargarMaquinas();
     this.huellaGuardada = JSON.stringify(this.payload());
     this.formularioLimpio = this.estadoFormulario();
   }
@@ -960,11 +995,36 @@ export class InformeFormComponent implements OnInit, OnDestroy {
 
   elegirAgencia(id: string): void {
     this.form.agenciaId = id;
+    this.cargarMaquinas();
+  }
+
+  maquinasAgencia: Maquinaria[] = [];
+  private maquinasDe = '';
+  readonly hoyIso = new Date(Date.now() - 5 * 3_600_000).toISOString().slice(0, 10);
+
+  /** Las máquinas de la agencia del informe: son las que se pueden elegir en un plan de mantenimiento. */
+  private cargarMaquinas(): void {
+    const id = this.form.agenciaId;
+    if (!id || this.maquinasDe === id) return;
+    this.maquinasDe = id;
+    this.maquinasAgencia = [];
+    this.maquinariaApi.getMaquinaria({ agenciaId: id, activa: true }).subscribe({ next: (m) => { if (this.form.agenciaId === id) this.maquinasAgencia = m; } });
+  }
+
+  elegirCategoria(p: PlanAccion, categoria: string): void {
+    p.categoria = categoria === 'MANTENIMIENTO' ? 'MANTENIMIENTO' : 'GENERAL';
+    if (p.categoria === 'GENERAL') p.maquinariaIds = [];
+    else this.cargarMaquinas();
+  }
+
+  alternarMaquina(p: PlanAccion, id: string): void {
+    const actuales = p.maquinariaIds ?? [];
+    p.maquinariaIds = actuales.includes(id) ? actuales.filter((x) => x !== id) : [...actuales, id];
   }
 
   agregarNovedad(): void { this.form.novedades.push({ titulo: '', descripcion: '', categoria: 'OTROS', area: '', fotos: [] }); }
   agregarActividad(): void { this.form.actividades.push({ nombre: '', descripcion: '', fotos: [] }); }
-  agregarPlan(): void { this.form.planes.push({ problema: '', accionRequerida: '', areaResponsable: '', personaResponsable: '', fechaCompromiso: null, prioridad: 'MEDIA', estado: 'PENDIENTE', observaciones: '', evidenciaCumplimiento: [] }); }
+  agregarPlan(): void { this.form.planes.push({ problema: '', accionRequerida: '', areaResponsable: '', personaResponsable: '', fechaCompromiso: null, prioridad: 'MEDIA', estado: 'PENDIENTE', observaciones: '', evidenciaCumplimiento: [], categoria: 'GENERAL', maquinariaIds: [] }); }
   quitar<T>(lista: T[], i: number): void { lista.splice(i, 1); }
 
   nombreEstado = (id: string) => ({ BORRADOR: 'Borrador', GUARDADO: 'Guardado' } as Record<string, string>)[id] ?? id;
@@ -986,7 +1046,7 @@ export class InformeFormComponent implements OnInit, OnDestroy {
       ...(this.puedeCalificar ? { observacionesJefeTaller: f.observacionesJefeTaller, ...(f.calificacion ? { calificacion: f.calificacion } : {}) } : {}),
       novedades: f.novedades.filter((n) => n.titulo.trim()),
       actividades: f.actividades.filter((a) => a.nombre.trim()),
-      planes: f.planes.filter((p) => p.problema.trim()).map((p) => ({ ...p, fechaCompromiso: p.fechaCompromiso || null, responsableId: p.responsableId || undefined })),
+      planes: f.planes.filter((p) => p.problema.trim()).map((p) => ({ ...p, fechaCompromiso: p.fechaCompromiso || null, responsableId: p.responsableId || undefined, categoria: p.categoria ?? 'GENERAL', maquinariaIds: p.categoria === 'MANTENIMIENTO' ? p.maquinariaIds ?? [] : [] })),
     };
   }
 

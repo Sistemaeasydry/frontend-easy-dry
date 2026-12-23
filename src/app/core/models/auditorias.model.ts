@@ -120,6 +120,13 @@ export interface PlanAccion {
   completadoEn?: string | null;
   /** RRHH: persona que recibe una tarea con este plan al guardar el informe de forma definitiva (opcional; sin responsable no hay tarea). */
   responsableId?: string;
+  /** Solo lectura (detalle): nombre de quien recibió la tarea. */
+  responsableNombre?: string | null;
+  /** GENERAL o MANTENIMIENTO (este último indica las máquinas). */
+  categoria?: 'GENERAL' | 'MANTENIMIENTO';
+  maquinariaIds?: string[];
+  /** Solo lectura (detalle): máquinas del plan de mantenimiento. */
+  maquinas?: { id: string; codigo: string; nombre: string }[];
 }
 
 export interface HistorialInforme {
