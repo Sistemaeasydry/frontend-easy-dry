@@ -270,7 +270,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
       ];
     }
     return [
-      { label: 'Lavados', valor: String(k.totalLavadosHoy ?? 0), color: 'verde' },
+      { label: 'Servicios', valor: String(k.totalLavadosHoy ?? 0), color: 'verde' },
       { label: 'Finalizados', valor: String(k.lavadosFinalizados ?? 0), color: 'azul' },
       { label: 'Incidentes abiertos', valor: String(k.incidentesAbiertos ?? 0), color: 'rojo' },
     ];
