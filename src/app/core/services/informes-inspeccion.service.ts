@@ -25,6 +25,8 @@ export interface ConsultaInformes extends Partial<ConsultaTabla> {
   inspectorId?: string;
   estado?: string;
   calificacion?: string;
+  destinatario?: string;
+  asunto?: string;
   desde?: string;
   hasta?: string;
 }
@@ -38,7 +40,7 @@ export class InformesInspeccionService {
   private readonly base = '/informes-inspeccion';
 
   getPagina(c: ConsultaInformes): Observable<PaginaConResumen<InformeFila>> {
-    return postPagina<InformeFila>(this.http, apiUrl(`${this.base}/list`), cuerpoConsulta(c, ['agenciaId', 'inspectorId', 'estado', 'calificacion', 'desde', 'hasta']));
+    return postPagina<InformeFila>(this.http, apiUrl(`${this.base}/list`), cuerpoConsulta(c, ['agenciaId', 'inspectorId', 'estado', 'calificacion', 'destinatario', 'asunto', 'desde', 'hasta']));
   }
 
   getResumen(): Observable<ResumenInformes> {

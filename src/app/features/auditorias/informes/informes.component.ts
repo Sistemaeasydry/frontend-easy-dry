@@ -66,7 +66,7 @@ import { HistorialInformeComponent } from './historial-informe.component';
       }
 
       <!-- Filtros -->
-      <div class="bg-white p-4 rounded-2xl border border-slate-100 shadow-easydry grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3 items-end">
+      <div class="bg-white p-4 rounded-2xl border border-slate-100 shadow-easydry grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-3 items-end">
         <div class="col-span-2 md:col-span-1">
           <label class="field-label" for="inf-agencia">Agencia</label>
           <select id="inf-agencia" class="field" [(ngModel)]="filtros.agenciaId" (ngModelChange)="aplicar()">
@@ -96,6 +96,14 @@ import { HistorialInformeComponent } from './historial-informe.component';
             <option value="">Todas</option>
             @for (c of calificaciones; track c.id) { <option [value]="c.id">{{ c.nombre }}</option> }
           </select>
+        </div>
+        <div>
+          <label class="field-label" for="inf-dest">Destinatario</label>
+          <input id="inf-dest" type="search" class="field" placeholder="Nombre…" [(ngModel)]="filtros.destinatario" (ngModelChange)="aplicarTexto()">
+        </div>
+        <div>
+          <label class="field-label" for="inf-asunto">Asunto</label>
+          <input id="inf-asunto" type="search" class="field" placeholder="Palabras del asunto…" [(ngModel)]="filtros.asunto" (ngModelChange)="aplicarTexto()">
         </div>
         <div>
           <label class="field-label" for="inf-desde">Desde</label>
@@ -192,7 +200,8 @@ export class InformesComponent implements OnInit, OnDestroy {
   opciones: OpcionesInformes | null = null;
   historial: InformeDetalle | null = null;
   generando: string | null = null;
-  filtros = { agenciaId: '', inspectorId: '', estado: '', calificacion: '', desde: '', hasta: '' };
+  filtros = { agenciaId: '', inspectorId: '', estado: '', calificacion: '', destinatario: '', asunto: '', desde: '', hasta: '' };
+  private esperaTexto?: ReturnType<typeof setTimeout>;
 
   readonly columnas: TableColumn[] = [
     { key: 'numero', label: 'N.º informe', type: 'custom', sortable: true, defaultSort: 'desc' },
@@ -218,16 +227,23 @@ export class InformesComponent implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    clearTimeout(this.esperaTexto);
     this.tabla.destruir();
   }
 
   private filtrosActivos() {
     const f = this.filtros;
-    return { agenciaId: f.agenciaId, inspectorId: f.inspectorId, estado: f.estado, calificacion: f.calificacion, desde: f.desde, hasta: f.hasta };
+    return { agenciaId: f.agenciaId, inspectorId: f.inspectorId, estado: f.estado, calificacion: f.calificacion, destinatario: f.destinatario.trim(), asunto: f.asunto.trim(), desde: f.desde, hasta: f.hasta };
   }
 
   aplicar(): void {
     this.tabla.reiniciar();
+  }
+
+  /** Los filtros de texto esperan a que termine de escribir antes de consultar. */
+  aplicarTexto(): void {
+    clearTimeout(this.esperaTexto);
+    this.esperaTexto = setTimeout(() => this.aplicar(), 400);
   }
 
   tipo = (id: string) => TIPOS_INSPECCION.find((t) => t.id === id)?.nombre ?? id;
