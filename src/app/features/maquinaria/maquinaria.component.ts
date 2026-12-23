@@ -263,6 +263,13 @@ import { fechaProgramadaLocal, fechaProgramadaISO } from '../../core/utils/evide
             </div>
           </div>
 
+          <div>
+            <label for="maq-tipo" class="field-label">Tipo de equipo</label>
+            <select id="maq-tipo" [(ngModel)]="nuevaMaquina.tipo" name="tipo" class="field select-chevron font-semibold cursor-pointer">
+              @for (t of tiposEquipo; track t.valor) { <option [value]="t.valor">{{ t.nombre }}</option> }
+            </select>
+          </div>
+
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label for="maq-marca" class="field-label">Marca</label>
@@ -287,11 +294,12 @@ import { fechaProgramadaLocal, fechaProgramadaISO } from '../../core/utils/evide
               </select>
             </div>
             <div>
-              <label for="maq-bahia" class="field-label">Bahía</label>
+              <label for="maq-bahia" class="field-label">Bahía (opcional)</label>
               <select id="maq-bahia" [(ngModel)]="nuevaMaquina.bahia" name="bahia"
                 [ngClass]="{ 'field-error': erroresMaquina.bahia }"
-                class="field select-chevron font-semibold cursor-pointer" required
+                class="field select-chevron font-semibold cursor-pointer"
                 (change)="erroresMaquina.bahia = ''">
+                <option value="">Sin bahía</option>
                 @for (b of getBahiasDisponibles(nuevaMaquina.agencia); track b) {
                   <option [value]="b">{{ b }}</option>
                 }
@@ -428,8 +436,20 @@ export class MaquinariaComponent implements OnInit, OnDestroy {
   fichaPendientePreview = '';
   fotoMaquinaFile: File | null = null;
 
+  /** Tipos que ya usa el parque de equipos; sin elegir uno, todo quedaba como hidrolavadora. */
+  readonly tiposEquipo = [
+    { valor: 'HIDROLAVADORA', nombre: 'Hidrolavadora' },
+    { valor: 'ASPIRADORA', nombre: 'Aspiradora' },
+    { valor: 'PULIDORA', nombre: 'Pulidora' },
+    { valor: 'ROTORBITAL', nombre: 'Rotorbital' },
+    { valor: 'COMPRESOR', nombre: 'Compresor' },
+    { valor: 'ESPUMADORA', nombre: 'Espumadora' },
+    { valor: 'TALADRO', nombre: 'Taladro' },
+  ];
+
   nuevaMaquina = {
     codigo: '',
+    tipo: 'HIDROLAVADORA',
     nombre: '',
     marca: '',
     modelo: '',
@@ -535,10 +555,17 @@ export class MaquinariaComponent implements OnInit, OnDestroy {
   /** Reaplica el default de sucursal/bahía si el catálogo llegó después de abrir el modal (primera vez). */
   private aplicarDefaultSucursalNuevaMaquina(): void {
     if (!this.modalCrearOpen || this.nuevaMaquina.agencia) return;
-    const sucursalInicial = this.sucursales[0]?.nombre || '';
+    const sucursalInicial = this.agenciaPorDefecto();
     if (!sucursalInicial) return;
     this.nuevaMaquina.agencia = sucursalInicial;
-    this.nuevaMaquina.bahia = this.getBahiasDisponibles(sucursalInicial)[0] || '';
+    this.nuevaMaquina.bahia = '';
+  }
+
+  /** La agencia del propio usuario; si no tiene una (administración), se deja vacío para que elija a conciencia. */
+  private agenciaPorDefecto(): string {
+    const u = this.authService.getCurrentUser();
+    const propia = this.sucursales.find((s) => (u?.agenciaId && String(s.id) === String(u.agenciaId)) || (u?.sucursalNombre && s.nombre === u.sucursalNombre));
+    return propia?.nombre || '';
   }
 
   ngOnDestroy(): void {
@@ -658,27 +685,23 @@ export class MaquinariaComponent implements OnInit, OnDestroy {
       this.bahiaService.getBahiasPorSucursal(suc.id).subscribe(bahias => {
         const otras = this.todasLasBahias.filter(b => String(b.sucursalId) !== String(suc.id) && String(b.agenciaId) !== String(suc.id));
         this.todasLasBahias = [...otras, ...bahias];
-        if (!this.nuevaMaquina.bahia && bahias.length > 0) {
-          this.nuevaMaquina.bahia = bahias[0].nombre;
-        }
       });
     }
-    const bahias = this.getBahiasDisponibles(sucursalNombre);
-    this.nuevaMaquina.bahia = bahias[0] || '';
+    this.nuevaMaquina.bahia = '';
     this.erroresMaquina.bahia = '';
   }
 
   abrirModalCrear() {
     this.cargarCatalogosMaquinariaSiHaceFalta();
-    const sucursalInicial = this.sucursales[0]?.nombre || '';
-    const bahiasIniciales = this.getBahiasDisponibles(sucursalInicial);
+    const sucursalInicial = this.agenciaPorDefecto();
     this.nuevaMaquina = {
       codigo: '',
+      tipo: 'HIDROLAVADORA',
       nombre: '',
       marca: '',
       modelo: '',
       agencia: sucursalInicial,
-      bahia: bahiasIniciales[0] || '',
+      bahia: '',
       estado: 'Operativa',
       fechaMantenimiento: new Date().toISOString().substring(0, 10),
       imagen: '',
@@ -749,9 +772,6 @@ export class MaquinariaComponent implements OnInit, OnDestroy {
     }
     if (!this.nuevaMaquina.agencia?.trim() || !this.sucursalIdDeNombre(this.nuevaMaquina.agencia)) {
       this.erroresMaquina.bahia = 'Seleccione la sucursal (agencia) a la que pertenece la máquina.';
-      valido = false;
-    } else if (!this.nuevaMaquina.bahia?.trim()) {
-      this.erroresMaquina.bahia = 'Indique la bahía de destino.';
       valido = false;
     }
     if (!this.nuevaMaquina.imagen?.trim()) {
