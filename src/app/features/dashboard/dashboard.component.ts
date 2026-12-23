@@ -1210,7 +1210,8 @@ export class DashboardComponent implements OnInit, OnDestroy {
     this.carga = new Subscription();
     this.recargando = true;
     switch (this.vista) {
-      case 'ejecutivo': this.cargarEjecutivo(); break;
+      // Las OT especiales no son lavados: con ese tipo elegido se muestra y se pide el panel de especiales.
+      case 'ejecutivo': if (this.verEspecialesEnEjecutivo) this.cargarEspeciales(); else this.cargarEjecutivo(); break;
       case 'taller': this.cargarTaller(); break;
       case 'bodega': this.cargarBodega(); break;
       case 'especiales': this.cargarEspeciales(); break;
@@ -1708,10 +1709,15 @@ export class DashboardComponent implements OnInit, OnDestroy {
     };
   }
 
+  /** Vista gerencial con el filtro «Servicios especiales»: usa el panel de especiales (el de lavados no cuenta OT especiales). */
+  get verEspecialesEnEjecutivo(): boolean {
+    return this.vista === 'ejecutivo' && this.categoriaServicio === 'ESPECIAL';
+  }
+
   /** Verdadero mientras llegan los datos principales del panel actual. */
   get cargando(): boolean {
     switch (this.vista) {
-      case 'ejecutivo': return !this.produccion;
+      case 'ejecutivo': return this.verEspecialesEnEjecutivo ? !this.especialesData : !this.produccion;
       case 'taller': return !this.tecnicoData;
       case 'bodega': return !this.bodegaData;
       case 'especiales': return !this.especialesData;

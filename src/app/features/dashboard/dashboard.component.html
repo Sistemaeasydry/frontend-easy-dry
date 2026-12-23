@@ -227,7 +227,7 @@
 
   <!-- ═══ DASHBOARD EJECUTIVO ═══ -->
   <!-- El servidor filtra los datos por el alcance del usuario: país, región o agencia. -->
-  @if (vista === 'ejecutivo') {
+  @if (vista === 'ejecutivo' && !verEspecialesEnEjecutivo) {
 
   <!-- Navegación entre dashboards (scroll horizontal en pantallas pequeñas) -->
   @if (!isAprobadorView) {
@@ -1297,7 +1297,7 @@
   }
 
   <!-- ═══ DASHBOARD SERVICIOS ESPECIALES ═══ -->
-  @if (vista === 'especiales' && especialesData) {
+  @if ((vista === 'especiales' || verEspecialesEnEjecutivo) && especialesData) {
 
   <!-- Navegación entre pestañas de Servicios Especiales -->
   <div class="sticky top-4 z-40 mb-6 animate-fade-in-up">
