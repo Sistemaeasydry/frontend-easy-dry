@@ -56,11 +56,14 @@ import { HistorialInformeComponent } from './historial-informe.component';
       </div>
 
       @if (resumen) {
-        <div class="grid grid-cols-2 lg:grid-cols-5 gap-4">
+        <div class="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-4">
           <app-stat-card title="Total de inspecciones" [value]="resumen.total" icon="file-search" variant="primary" subtitle="En tu alcance"></app-stat-card>
           <app-stat-card title="Este mes" [value]="resumen.esteMes" icon="calendar" variant="primary" subtitle="Inspecciones del mes"></app-stat-card>
           <app-stat-card title="Borradores" [value]="resumen.borradores" icon="clock" variant="warning" subtitle="Aún sin firmar ni guardar"></app-stat-card>
           <app-stat-card title="Guardados" [value]="resumen.guardados" icon="check-circle" variant="success" [subtitle]="(resumen.porAprobar ?? 0) + ' por aprobar'"></app-stat-card>
+          <button type="button" class="text-left rounded-2xl focus-visible:ring-2 focus-visible:ring-easydry-blue" [class.ring-2]="filtros.estado === 'APROBADO'" [class.ring-easydry-blue]="filtros.estado === 'APROBADO'" [attr.aria-pressed]="filtros.estado === 'APROBADO'" (click)="verAprobados()">
+            <app-stat-card title="Aprobados" [value]="resumen.aprobados ?? 0" icon="check-circle" variant="success" [subtitle]="filtros.estado === 'APROBADO' ? 'Toca para ver todos' : 'Toca para verlos'"></app-stat-card>
+          </button>
           <app-stat-card title="Planes de acción pendientes" [value]="resumen.planesPendientes" icon="clipboard-list" variant="warning" subtitle="Pendientes y en proceso"></app-stat-card>
         </div>
       }
@@ -87,6 +90,7 @@ import { HistorialInformeComponent } from './historial-informe.component';
             <select id="inf-estado" class="field" [(ngModel)]="filtros.estado" (ngModelChange)="aplicar()">
               <option value="">Todos</option>
               @for (e of estados; track e.id) { <option [value]="e.id">{{ e.nombre }}</option> }
+              <option value="APROBADO">Aprobado</option>
             </select>
           </div>
         }
@@ -233,11 +237,18 @@ export class InformesComponent implements OnInit, OnDestroy {
 
   private filtrosActivos() {
     const f = this.filtros;
-    return { agenciaId: f.agenciaId, inspectorId: f.inspectorId, estado: f.estado, calificacion: f.calificacion, destinatario: f.destinatario.trim(), asunto: f.asunto.trim(), desde: f.desde, hasta: f.hasta };
+    // «Aprobado» no es un estado del informe: es un guardado que ya tiene la aprobación.
+    const aprobado = f.estado === 'APROBADO';
+    return { agenciaId: f.agenciaId, inspectorId: f.inspectorId, estado: aprobado ? '' : f.estado, aprobado: aprobado || undefined, calificacion: f.calificacion, destinatario: f.destinatario.trim(), asunto: f.asunto.trim(), desde: f.desde, hasta: f.hasta };
   }
 
   aplicar(): void {
     this.tabla.reiniciar();
+  }
+
+  verAprobados(): void {
+    this.filtros.estado = this.filtros.estado === 'APROBADO' ? '' : 'APROBADO';
+    this.aplicar();
   }
 
   /** Los filtros de texto esperan a que termine de escribir antes de consultar. */

@@ -39,6 +39,23 @@ import { ThumbSrcDirective } from '../../../shared/directives/thumb-src.directiv
 import { VerMediaDirective } from '../../../shared/directives/ver-media.directive';
 interface Paso { id: number; titulo: string; corto: string; icono: string }
 
+/** Huella del contenido: solo lo que de verdad se guarda (sin ids ni espacios sobrantes), para que lo enviado y lo que devuelve el servidor coincidan. */
+const huella = (d: GuardarInforme): string => {
+  const t = (v?: string | null) => (v ?? '').trim();
+  return JSON.stringify([
+    d.agenciaId, t(d.destinatarioNombre), d.fechaVisita ?? '', d.tipoInspeccion, d.jefeTallerPresente !== false, t(d.asunto), t(d.antecedentes),
+    t(d.observacionesJefeTaller), d.calificacion ?? '',
+    (d.novedades ?? []).map((n) => [t(n.titulo), t(n.descripcion), n.categoria, t(n.area), n.fotos]),
+    (d.actividades ?? []).map((a) => [t(a.nombre), t(a.descripcion), a.fotos]),
+    (d.planes ?? []).map((p) => [t(p.problema), t(p.accionRequerida), p.evidenciaCumplimiento, p.responsableId ?? '', (p.fechaCompromiso ?? '').slice(0, 10), p.categoria ?? 'GENERAL', p.maquinariaIds ?? []]),
+  ]);
+};
+
+// Un borrador guarda todo lo que tenga algo escrito o adjunto, aunque le falte el título (se exige al guardar el informe).
+const novedadConContenido = (n: Novedad): boolean => !!(n.titulo.trim() || n.descripcion?.trim() || n.area?.trim() || n.fotos.length);
+const actividadConContenido = (a: Actividad): boolean => !!(a.nombre.trim() || a.descripcion?.trim() || a.fotos.length);
+const planConContenido = (p: PlanAccion): boolean => !!(p.problema.trim() || p.accionRequerida?.trim() || p.responsableId || p.fechaCompromiso || p.evidenciaCumplimiento.length || p.maquinariaIds?.length);
+
 const aLocal = (iso: string) => {
   const d = new Date(iso);
   const p = (n: number) => String(n).padStart(2, '0');
@@ -243,14 +260,11 @@ const aLocal = (iso: string) => {
                     <div class="sm:col-span-2 rounded-lg border border-violet-200 bg-violet-50/70 p-3 grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <div>
                         <label class="field-label" [attr.for]="'plan-resp-' + $index">Asignar la tarea a *</label>
-                        @if (puedeAsignarTareas) {
                         <select [id]="'plan-resp-' + $index" class="field" [ngModel]="p.responsableId ?? ''" (ngModelChange)="elegirResponsable(p, $event)" [disabled]="!contenidoEditable">
                           <option value="">Elige a quién…</option>
-                          @for (o of responsablesRrhh; track o.id) { <option [value]="o.id">{{ o.nombre }} · {{ o.rol }}@if (o.agencia) { · {{ o.agencia }} }</option> }
+                          @for (o of opcionesResponsable; track o.id) { <option [value]="o.id">{{ o.etiqueta }}</option> }
                         </select>
-                        } @else {
-                        <p class="text-xs font-semibold text-rose-700">Tu rol no puede asignar tareas: pide a un administrador que lo active para guardar el informe.</p>
-                        }
+                        @if (!puedeAsignarTareas) { <p class="text-[11px] text-slate-600 mt-1">Tu rol solo permite asignarte los planes a ti mismo.</p> }
                       </div>
                       <div>
                         <label class="field-label" [attr.for]="'plan-fecha-' + $index">Fecha límite *</label>
@@ -359,6 +373,9 @@ const aLocal = (iso: string) => {
             @case (7) {
               <h2 class="text-lg font-extrabold font-outfit text-slate-900">Firmas</h2>
               <p class="text-sm text-slate-600">Aquí se firman tres: responsable, taller y líder de bahía. Al guardar, el informe queda pendiente de aprobación y un Admin o Super Admin lo aprueba y firma la recepción.</p>
+              @if (detalle && editable && firmasPendientes) {
+                <p class="text-sm text-sky-900 bg-sky-50 border border-sky-200 rounded-xl p-3" role="status"><strong>Este informe queda guardado como borrador.</strong> Falta la firma de {{ firmasPendientes }}. Puedes salir y volver cuando pueda firmar; las firmas ya hechas se conservan si no cambias el contenido.</p>
+              }
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 @for (f of firmas; track f.tipo) {
                   @if (f.tipo === 'RECEPCION') {
@@ -472,6 +489,7 @@ const aLocal = (iso: string) => {
         <div class="sticky bottom-0 -mx-1 px-1 py-3 bg-slate-50/95 backdrop-blur flex flex-wrap items-center justify-between gap-2">
           <button type="button" class="btn btn-secondary min-h-11" (click)="irA(paso - 1)" [disabled]="paso === 1"><i-lucide name="arrow-left" class="w-4 h-4" aria-hidden="true"></i-lucide> Anterior</button>
           <div class="flex flex-wrap items-center gap-2">
+            @if (editable && !form.agenciaId) { <span class="text-[11px] font-semibold text-amber-700 max-w-[14rem]" role="status">Elige la agencia para que el borrador empiece a guardarse.</span> }
             @if (editable && estadoAuto) { <span class="text-[11px] text-slate-500 max-w-[14rem]" role="status">{{ estadoAuto }}</span> }
             @if (editable) {
               <button type="button" class="btn btn-secondary min-h-11" (click)="guardar()" [disabled]="guardando">
@@ -528,7 +546,15 @@ export class InformeFormComponent implements OnInit, OnDestroy {
   private readonly maquinariaApi = inject(MaquinariaService);
   responsablesRrhh: PersonaAsignable[] = [];
   get puedeAsignarTareas(): boolean { return this.auth.puede('rrhh.tareas.asignar'); }
-  nombreResponsable(id: string): string { return this.responsablesRrhh.find((p) => p.id === id)?.nombre ?? 'el responsable elegido'; }
+  nombreResponsable(id: string): string { return id === this.miId ? 'mí' : this.responsablesRrhh.find((p) => p.id === id)?.nombre ?? 'el responsable elegido'; }
+  private readonly miId = String(this.auth.getCurrentUser()?.id ?? '');
+  /** Uno mismo siempre se puede quedar con un plan; a otras personas solo quien asigna tareas. */
+  get opcionesResponsable(): { id: string; etiqueta: string }[] {
+    return [
+      { id: this.miId, etiqueta: `A mí${this.usuarioNombre ? ` (${this.usuarioNombre})` : ''}` },
+      ...this.responsablesRrhh.filter((o) => o.id !== this.miId).map((o) => ({ id: o.id, etiqueta: `${o.nombre} · ${o.rol}${o.agencia ? ` · ${o.agencia}` : ''}` })),
+    ];
+  }
 
   readonly pasos: Paso[] = [
     { id: 1, titulo: 'Información general', corto: 'General', icono: 'file-text' },
@@ -624,6 +650,11 @@ export class InformeFormComponent implements OnInit, OnDestroy {
 
   get firmas(): FirmaInforme[] { return this.detalle?.firmas ?? []; }
 
+  /** Firmas que faltan de las tres que se hacen al elaborar el informe, para decirlo en palabras. */
+  get firmasPendientes(): string {
+    return this.firmas.filter((f) => f.tipo !== 'RECEPCION' && !f.firmada).map((f) => f.etiqueta.toLowerCase()).join(', ');
+  }
+
   /** El destinatario es solo un campo de texto: se escribe quién recibe el informe. */
   get vistaPara(): string {
     return this.form.destinatarioNombre;
@@ -634,14 +665,17 @@ export class InformeFormComponent implements OnInit, OnDestroy {
     if (!this.form.agenciaId) f.push('la agencia');
     if (!this.vistaPara.trim()) f.push('el destinatario (PARA)');
     if (!this.form.asunto.trim()) f.push('el asunto');
-    if (!this.form.novedades.length && !this.detalle?.desarrollo?.trim()) f.push('al menos una novedad');
+    if (!this.form.novedades.some(novedadConContenido) && !this.detalle?.desarrollo?.trim()) f.push('al menos una novedad');
+    this.form.novedades.filter(novedadConContenido).forEach((n, i) => { if (!n.titulo.trim()) f.push(`el título de la novedad ${i + 1}`); });
+    this.form.actividades.filter(actividadConContenido).forEach((a, i) => { if (!a.nombre.trim()) f.push(`el nombre de la actividad ${i + 1}`); });
     if (!this.form.calificacion) f.push('la calificación del servicio');
     if (this.requiereSello && !this.selloValidado) f.push('el sello del taller con su contraseña');
     for (const x of this.firmas) {
       if (x.tipo === 'RECEPCION') continue; // la firma el Admin al aprobar
       if (!x.firmada) f.push(`la firma de ${x.etiqueta.toLowerCase()}`);
     }
-    this.form.planes.filter((p) => p.problema.trim()).forEach((p, i) => {
+    this.form.planes.filter(planConContenido).forEach((p, i) => {
+      if (!p.problema.trim()) f.push(`el plan de acción ${i + 1}: el problema`);
       if (!p.responsableId) f.push(`el plan de acción ${i + 1}: a quién se le asigna`);
       if (!p.fechaCompromiso) f.push(`el plan de acción ${i + 1}: la fecha límite`);
       if (p.categoria === 'MANTENIMIENTO' && !p.maquinariaIds?.length) f.push(`el plan de acción ${i + 1}: las máquinas del mantenimiento`);
@@ -729,7 +763,7 @@ export class InformeFormComponent implements OnInit, OnDestroy {
     if (!this.formularioLimpio || !this.editable || !this.contenidoEditable || !this.form.agenciaId) return;
     if (this.mensajeOcupado || this.guardadoEnCurso || this.firmando || this.confirmandoDefinitivo) return;
     if (EvidenciasFotosComponent.subidasEnCurso > 0) return;
-    const cambio = this.detalle ? JSON.stringify(this.payload()) !== this.huellaGuardada : this.estadoFormulario() !== this.formularioLimpio;
+    const cambio = this.detalle ? huella(this.payload()) !== this.huellaGuardada : this.estadoFormulario() !== this.formularioLimpio;
     if (!cambio) return;
     const ok = await this.guardar(true, true);
     if (ok) {
@@ -763,7 +797,9 @@ export class InformeFormComponent implements OnInit, OnDestroy {
   private readonly guardarCopiaLocal = (): void => {
     if (!this.formularioLimpio || !this.editable) return;
     try {
-      if (this.estadoFormulario() === this.formularioLimpio) { localStorage.removeItem(this.claveCopia()); return; }
+      // Con el borrador ya en el servidor manda el contenido: recibir los ids de lo recién creado no es un cambio sin guardar.
+      const sinCambios = this.detalle ? huella(this.payload()) === this.huellaGuardada : this.estadoFormulario() === this.formularioLimpio;
+      if (sinCambios) { localStorage.removeItem(this.claveCopia()); return; }
       localStorage.setItem(this.claveCopia(), JSON.stringify({
         base: this.huellaGuardada,
         form: this.form,
@@ -840,7 +876,7 @@ export class InformeFormComponent implements OnInit, OnDestroy {
       planes: d.planes.map(({ maquinas: _m, responsableNombre: _r, ...p }) => ({ ...p, evidenciaCumplimiento: [...p.evidenciaCumplimiento], categoria: p.categoria ?? 'GENERAL', maquinariaIds: [...(p.maquinariaIds ?? [])] })),
     };
     this.cargarMaquinas();
-    this.huellaGuardada = JSON.stringify(this.payload());
+    this.huellaGuardada = huella(this.payload());
     this.formularioLimpio = this.estadoFormulario();
   }
 
@@ -849,7 +885,7 @@ export class InformeFormComponent implements OnInit, OnDestroy {
    * contraseña o pasar de paso no deben reenviar todo el informe cuando no se tocó nada: antes cada firma esperaba un guardado completo.
    */
   private async guardarSiCambio(): Promise<boolean> {
-    if (this.detalle && this.huellaGuardada && JSON.stringify(this.payload()) === this.huellaGuardada) return true;
+    if (this.detalle && this.huellaGuardada && huella(this.payload()) === this.huellaGuardada) return true;
     return this.guardar(true);
   }
 
@@ -1044,9 +1080,9 @@ export class InformeFormComponent implements OnInit, OnDestroy {
       asunto: f.asunto,
       antecedentes: f.antecedentes,
       ...(this.puedeCalificar ? { observacionesJefeTaller: f.observacionesJefeTaller, ...(f.calificacion ? { calificacion: f.calificacion } : {}) } : {}),
-      novedades: f.novedades.filter((n) => n.titulo.trim()),
-      actividades: f.actividades.filter((a) => a.nombre.trim()),
-      planes: f.planes.filter((p) => p.problema.trim()).map((p) => ({ ...p, fechaCompromiso: p.fechaCompromiso || null, responsableId: p.responsableId || undefined, categoria: p.categoria ?? 'GENERAL', maquinariaIds: p.categoria === 'MANTENIMIENTO' ? p.maquinariaIds ?? [] : [] })),
+      novedades: f.novedades.filter(novedadConContenido),
+      actividades: f.actividades.filter(actividadConContenido),
+      planes: f.planes.filter(planConContenido).map((p) => ({ ...p, fechaCompromiso: p.fechaCompromiso || null, responsableId: p.responsableId || undefined, categoria: p.categoria ?? 'GENERAL', maquinariaIds: p.categoria === 'MANTENIMIENTO' ? p.maquinariaIds ?? [] : [] })),
     };
   }
 
@@ -1072,14 +1108,29 @@ export class InformeFormComponent implements OnInit, OnDestroy {
     }
     if (!automatico) this.guardando = true;
     try {
-      const datos = this.payload();
+      // Copia fija de lo que se envía: lo que se escriba mientras viaja no debe darse por guardado.
+      const datos = JSON.parse(JSON.stringify(this.payload())) as GuardarInforme;
+      const enviados = {
+        novedades: this.form.novedades.filter(novedadConContenido),
+        actividades: this.form.actividades.filter(actividadConContenido),
+        planes: this.form.planes.filter(planConContenido),
+      };
       const instantanea = this.estadoFormulario();
       const d = await firstValueFrom(this.detalle ? this.api.actualizar(datos) : this.api.crear(datos));
       const eraNuevo = !this.detalle;
       if (automatico) {
         // Sin reemplazar el formulario: el usuario puede seguir escribiendo mientras tanto.
         this.detalle = d;
-        this.huellaGuardada = JSON.stringify({ id: d.id, ...datos });
+        // Lo recién creado recibe su id en el formulario y en lo enviado: así el siguiente guardado lo actualiza en vez de recrearlo.
+        for (const k of ['novedades', 'actividades', 'planes'] as const) {
+          enviados[k].forEach((item, i) => {
+            const nuevoId = d[k][i]?.id;
+            if (item.id || !nuevoId) return;
+            item.id = nuevoId;
+            (datos[k] as { id?: string }[])[i].id = nuevoId;
+          });
+        }
+        this.huellaGuardada = huella({ ...datos, id: d.id });
         this.formularioLimpio = instantanea;
       } else {
         this.aplicar(d);

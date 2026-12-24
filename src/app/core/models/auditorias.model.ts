@@ -279,6 +279,7 @@ export interface ResumenInformes {
   borradores: number;
   guardados: number;
   porAprobar?: number;
+  aprobados?: number;
   planesPendientes: number;
   porEstado: { estado: EstadoInforme; total: number }[];
   porCalificacion: { calificacion: Calificacion; total: number }[];
