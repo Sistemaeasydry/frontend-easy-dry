@@ -46,15 +46,10 @@ const huella = (d: GuardarInforme): string => {
     d.agenciaId, t(d.destinatarioNombre), d.fechaVisita ?? '', d.tipoInspeccion, d.jefeTallerPresente !== false, t(d.asunto), t(d.antecedentes),
     t(d.observacionesJefeTaller), d.calificacion ?? '',
     (d.novedades ?? []).map((n) => [t(n.titulo), t(n.descripcion), n.categoria, t(n.area), n.fotos]),
-    (d.actividades ?? []).map((a) => [t(a.nombre), t(a.descripcion), a.fotos]),
-    (d.planes ?? []).map((p) => [t(p.problema), t(p.accionRequerida), p.evidenciaCumplimiento, p.responsableId ?? '', (p.fechaCompromiso ?? '').slice(0, 10), p.categoria ?? 'GENERAL', p.maquinariaIds ?? []]),
+    (d.actividades ?? []).map((a) => [t(a.nombre), t(a.descripcion), a.fotos, a.categoria ?? 'GENERAL', a.maquinariaIds ?? []]),
+    (d.planes ?? []).map((p) => [t(p.problema), t(p.accionRequerida), p.evidenciaCumplimiento, p.responsableId ?? '', (p.fechaCompromiso ?? '').slice(0, 10)]),
   ]);
 };
-
-// Un borrador guarda todo lo que tenga algo escrito o adjunto, aunque le falte el título (se exige al guardar el informe).
-const novedadConContenido = (n: Novedad): boolean => !!(n.titulo.trim() || n.descripcion?.trim() || n.area?.trim() || n.fotos.length);
-const actividadConContenido = (a: Actividad): boolean => !!(a.nombre.trim() || a.descripcion?.trim() || a.fotos.length);
-const planConContenido = (p: PlanAccion): boolean => !!(p.problema.trim() || p.accionRequerida?.trim() || p.responsableId || p.fechaCompromiso || p.evidenciaCumplimiento.length || p.maquinariaIds?.length);
 
 const aLocal = (iso: string) => {
   const d = new Date(iso);
@@ -214,7 +209,7 @@ const aLocal = (iso: string) => {
                     <div><label class="field-label">Área relacionada</label><input class="field" [(ngModel)]="n.area" maxlength="120" placeholder="Ej. bahía 2, bodega" [disabled]="!contenidoEditable"></div>
                   </div>
                   <div><label class="field-label">Evidencias fotográficas</label>
-                    <app-evidencias-fotos [fotos]="n.fotos" (fotosChange)="n.fotos = $event" [agenciaId]="form.agenciaId" tipo="informes" [referenciaId]="detalle?.id" [deshabilitado]="!contenidoEditable"></app-evidencias-fotos></div>
+                    <app-evidencias-fotos [fotos]="n.fotos" (fotosChange)="n.fotos = $event; guardarYa()" [agenciaId]="form.agenciaId" tipo="informes" [referenciaId]="detalle?.id" [deshabilitado]="!contenidoEditable"></app-evidencias-fotos></div>
                 </article>
               }
               @if (!form.novedades.length) { <p class="text-sm text-slate-500">Aún no hay novedades. Agrega al menos una con su título y descripción.</p> }
@@ -235,9 +230,28 @@ const aLocal = (iso: string) => {
                   <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div class="sm:col-span-2"><label class="field-label">Nombre de la actividad *</label><input class="field" [(ngModel)]="a.nombre" maxlength="160" [disabled]="!contenidoEditable"></div>
                     <div class="sm:col-span-2"><label class="field-label">Descripción</label><textarea class="field" rows="2" [(ngModel)]="a.descripcion" [disabled]="!contenidoEditable"></textarea></div>
+                    <div class="sm:col-span-2">
+                      <label class="field-label" [attr.for]="'act-cat-' + $index">Tipo de actividad</label>
+                      <select [id]="'act-cat-' + $index" class="field" [ngModel]="a.categoria ?? 'GENERAL'" (ngModelChange)="elegirCategoria(a, $event)" [disabled]="!contenidoEditable">
+                        <option value="GENERAL">General</option>
+                        <option value="MANTENIMIENTO">Mantenimiento de maquinaria y equipos</option>
+                      </select>
+                    </div>
+                    @if (a.categoria === 'MANTENIMIENTO') {
+                    <fieldset class="sm:col-span-2 rounded-lg border border-slate-200 bg-white p-3" [disabled]="!contenidoEditable">
+                      <legend class="field-label px-1">Máquinas del mantenimiento * ({{ a.maquinariaIds?.length ?? 0 }})</legend>
+                      @if (!form.agenciaId) { <p class="text-xs text-slate-500">Elige primero la agencia.</p> }
+                      @else if (!maquinasAgencia.length) { <p class="text-xs text-slate-500">La agencia no tiene máquinas registradas.</p> }
+                      <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 max-h-48 overflow-y-auto">
+                        @for (m of maquinasAgencia; track m.id) {
+                          <label class="flex items-center gap-2 text-sm"><input type="checkbox" [checked]="a.maquinariaIds?.includes('' + m.id)" (change)="alternarMaquina(a, '' + m.id)"> <span>{{ m.codigo }} · {{ m.nombre }}</span></label>
+                        }
+                      </div>
+                    </fieldset>
+                    }
                   </div>
                   <div><label class="field-label">Evidencias (opcional)</label>
-                    <app-evidencias-fotos [fotos]="a.fotos" (fotosChange)="a.fotos = $event" [agenciaId]="form.agenciaId" tipo="informes" [referenciaId]="detalle?.id" [deshabilitado]="!contenidoEditable"></app-evidencias-fotos></div>
+                    <app-evidencias-fotos [fotos]="a.fotos" (fotosChange)="a.fotos = $event; guardarYa()" [agenciaId]="form.agenciaId" tipo="informes" [referenciaId]="detalle?.id" [deshabilitado]="!contenidoEditable"></app-evidencias-fotos></div>
                 </article>
               }
             }
@@ -272,28 +286,9 @@ const aLocal = (iso: string) => {
                       </div>
                       <p class="sm:col-span-2 text-[11px] text-violet-900">Todo plan de acción genera una tarea en RRHH: al guardar el informe de forma definitiva le llega el aviso, y cuando la tarea se completa el plan queda completado.</p>
                     </div>
-                    <div class="sm:col-span-2">
-                      <label class="field-label" [attr.for]="'plan-cat-' + $index">Tipo de plan</label>
-                      <select [id]="'plan-cat-' + $index" class="field" [ngModel]="p.categoria ?? 'GENERAL'" (ngModelChange)="elegirCategoria(p, $event)" [disabled]="!contenidoEditable">
-                        <option value="GENERAL">General</option>
-                        <option value="MANTENIMIENTO">Mantenimiento de maquinaria y equipos</option>
-                      </select>
-                    </div>
-                    @if (p.categoria === 'MANTENIMIENTO') {
-                    <fieldset class="sm:col-span-2 rounded-lg border border-slate-200 bg-white p-3" [disabled]="!contenidoEditable">
-                      <legend class="field-label px-1">Máquinas del mantenimiento * ({{ p.maquinariaIds?.length ?? 0 }})</legend>
-                      @if (!form.agenciaId) { <p class="text-xs text-slate-500">Elige primero la agencia.</p> }
-                      @else if (!maquinasAgencia.length) { <p class="text-xs text-slate-500">La agencia no tiene máquinas registradas.</p> }
-                      <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 max-h-48 overflow-y-auto">
-                        @for (m of maquinasAgencia; track m.id) {
-                          <label class="flex items-center gap-2 text-sm"><input type="checkbox" [checked]="p.maquinariaIds?.includes('' + m.id)" (change)="alternarMaquina(p, '' + m.id)"> <span>{{ m.codigo }} · {{ m.nombre }}</span></label>
-                        }
-                      </div>
-                    </fieldset>
-                    }
                   </div>
                   <div><label class="field-label">Evidencia de cumplimiento</label>
-                    <app-evidencias-fotos [fotos]="p.evidenciaCumplimiento" (fotosChange)="p.evidenciaCumplimiento = $event" [agenciaId]="form.agenciaId" tipo="informes" [referenciaId]="detalle?.id" [deshabilitado]="!contenidoEditable"></app-evidencias-fotos></div>
+                    <app-evidencias-fotos [fotos]="p.evidenciaCumplimiento" (fotosChange)="p.evidenciaCumplimiento = $event; guardarYa()" [agenciaId]="form.agenciaId" tipo="informes" [referenciaId]="detalle?.id" [deshabilitado]="!contenidoEditable"></app-evidencias-fotos></div>
                 </article>
               }
             }
@@ -665,20 +660,22 @@ export class InformeFormComponent implements OnInit, OnDestroy {
     if (!this.form.agenciaId) f.push('la agencia');
     if (!this.vistaPara.trim()) f.push('el destinatario (PARA)');
     if (!this.form.asunto.trim()) f.push('el asunto');
-    if (!this.form.novedades.some(novedadConContenido) && !this.detalle?.desarrollo?.trim()) f.push('al menos una novedad');
-    this.form.novedades.filter(novedadConContenido).forEach((n, i) => { if (!n.titulo.trim()) f.push(`el título de la novedad ${i + 1}`); });
-    this.form.actividades.filter(actividadConContenido).forEach((a, i) => { if (!a.nombre.trim()) f.push(`el nombre de la actividad ${i + 1}`); });
+    if (!this.form.novedades.length && !this.detalle?.desarrollo?.trim()) f.push('al menos una novedad');
+    this.form.novedades.forEach((n, i) => { if (!n.titulo.trim()) f.push(`el título de la novedad ${i + 1}`); });
+    this.form.actividades.forEach((a, i) => {
+      if (!a.nombre.trim()) f.push(`el nombre de la actividad ${i + 1}`);
+      if (a.categoria === 'MANTENIMIENTO' && !a.maquinariaIds?.length) f.push(`las máquinas del mantenimiento de la actividad ${i + 1}`);
+    });
     if (!this.form.calificacion) f.push('la calificación del servicio');
     if (this.requiereSello && !this.selloValidado) f.push('el sello del taller con su contraseña');
     for (const x of this.firmas) {
       if (x.tipo === 'RECEPCION') continue; // la firma el Admin al aprobar
       if (!x.firmada) f.push(`la firma de ${x.etiqueta.toLowerCase()}`);
     }
-    this.form.planes.filter(planConContenido).forEach((p, i) => {
+    this.form.planes.forEach((p, i) => {
       if (!p.problema.trim()) f.push(`el plan de acción ${i + 1}: el problema`);
       if (!p.responsableId) f.push(`el plan de acción ${i + 1}: a quién se le asigna`);
       if (!p.fechaCompromiso) f.push(`el plan de acción ${i + 1}: la fecha límite`);
-      if (p.categoria === 'MANTENIMIENTO' && !p.maquinariaIds?.length) f.push(`el plan de acción ${i + 1}: las máquinas del mantenimiento`);
     });
     if (!this.detalle) f.push('las tres firmas');
     return f;
@@ -749,6 +746,7 @@ export class InformeFormComponent implements OnInit, OnDestroy {
   private relojAuto?: ReturnType<typeof setInterval>;
   /** Texto bajo los botones: cuándo se guardó solo el borrador por última vez. */
   estadoAuto = '';
+  private errorAuto = '';
   /** Ticks de espera tras un fallo del guardado automático, para no insistir cada pocos segundos. */
   private pausaAuto = 0;
 
@@ -761,6 +759,8 @@ export class InformeFormComponent implements OnInit, OnDestroy {
   private async autoguardar(ahora = false): Promise<void> {
     if (this.pausaAuto > 0 && !ahora) { this.pausaAuto--; return; }
     if (!this.formularioLimpio || !this.editable || !this.contenidoEditable || !this.form.agenciaId) return;
+    // Al salir o pasar a segundo plano no se descarta lo último escrito: se espera el envío en curso y luego se manda el resto.
+    if (ahora && this.guardadoEnCurso) await this.guardadoEnCurso;
     if (this.mensajeOcupado || this.guardadoEnCurso || this.firmando || this.confirmandoDefinitivo) return;
     if (EvidenciasFotosComponent.subidasEnCurso > 0) return;
     const cambio = this.detalle ? huella(this.payload()) !== this.huellaGuardada : this.estadoFormulario() !== this.formularioLimpio;
@@ -770,7 +770,7 @@ export class InformeFormComponent implements OnInit, OnDestroy {
       const h = new Date();
       this.estadoAuto = `Borrador guardado automáticamente a las ${String(h.getHours()).padStart(2, '0')}:${String(h.getMinutes()).padStart(2, '0')}`;
     } else {
-      this.estadoAuto = 'No se pudo guardar automáticamente; se volverá a intentar.';
+      this.estadoAuto = `No se pudo guardar automáticamente (${this.errorAuto}); se volverá a intentar.`;
       this.pausaAuto = 3;
     }
   }
@@ -788,7 +788,7 @@ export class InformeFormComponent implements OnInit, OnDestroy {
     if (!this.detalle) this.formularioLimpio = this.estadoFormulario();
     this.restaurarCopiaLocal();
     this.relojCopia = setInterval(this.guardarCopiaLocal, 2000);
-    this.relojAuto = setInterval(() => void this.autoguardar(), 5000);
+    this.relojAuto = setInterval(() => void this.autoguardar(), 2000);
     document.addEventListener('visibilitychange', this.alOcultar);
     document.addEventListener('visibilitychange', this.guardarCopiaLocal);
     window.addEventListener('pagehide', this.guardarCopiaLocal);
@@ -872,8 +872,8 @@ export class InformeFormComponent implements OnInit, OnDestroy {
       observacionesJefeTaller: d.observacionesJefeTaller,
       calificacion: d.calificacion,
       novedades: d.novedades.map((n) => ({ ...n, fotos: [...n.fotos] })),
-      actividades: d.actividades.map((a) => ({ ...a, fotos: [...a.fotos] })),
-      planes: d.planes.map(({ maquinas: _m, responsableNombre: _r, ...p }) => ({ ...p, evidenciaCumplimiento: [...p.evidenciaCumplimiento], categoria: p.categoria ?? 'GENERAL', maquinariaIds: [...(p.maquinariaIds ?? [])] })),
+      actividades: d.actividades.map(({ maquinas: _m, ...a }) => ({ ...a, fotos: [...a.fotos], categoria: a.categoria ?? 'GENERAL', maquinariaIds: [...(a.maquinariaIds ?? [])] })),
+      planes: d.planes.map(({ maquinas: _m, responsableNombre: _r, categoria: _c, maquinariaIds: _i, ...p }) => ({ ...p, evidenciaCumplimiento: [...p.evidenciaCumplimiento] })),
     };
     this.cargarMaquinas();
     this.huellaGuardada = huella(this.payload());
@@ -1038,7 +1038,7 @@ export class InformeFormComponent implements OnInit, OnDestroy {
   private maquinasDe = '';
   readonly hoyIso = new Date(Date.now() - 5 * 3_600_000).toISOString().slice(0, 10);
 
-  /** Las máquinas de la agencia del informe: son las que se pueden elegir en un plan de mantenimiento. */
+  /** Las máquinas de la agencia del informe: son las que se pueden elegir en una actividad de mantenimiento. */
   private cargarMaquinas(): void {
     const id = this.form.agenciaId;
     if (!id || this.maquinasDe === id) return;
@@ -1047,26 +1047,29 @@ export class InformeFormComponent implements OnInit, OnDestroy {
     this.maquinariaApi.getMaquinaria({ agenciaId: id, activa: true }).subscribe({ next: (m) => { if (this.form.agenciaId === id) this.maquinasAgencia = m; } });
   }
 
-  elegirCategoria(p: PlanAccion, categoria: string): void {
+  elegirCategoria(p: Actividad, categoria: string): void {
     p.categoria = categoria === 'MANTENIMIENTO' ? 'MANTENIMIENTO' : 'GENERAL';
     if (p.categoria === 'GENERAL') p.maquinariaIds = [];
     else this.cargarMaquinas();
   }
 
-  alternarMaquina(p: PlanAccion, id: string): void {
+  alternarMaquina(p: Actividad, id: string): void {
     const actuales = p.maquinariaIds ?? [];
     p.maquinariaIds = actuales.includes(id) ? actuales.filter((x) => x !== id) : [...actuales, id];
   }
 
-  agregarNovedad(): void { this.form.novedades.push({ titulo: '', descripcion: '', categoria: 'OTROS', area: '', fotos: [] }); }
-  agregarActividad(): void { this.form.actividades.push({ nombre: '', descripcion: '', fotos: [] }); }
-  agregarPlan(): void { this.form.planes.push({ problema: '', accionRequerida: '', areaResponsable: '', personaResponsable: '', fechaCompromiso: null, prioridad: 'MEDIA', estado: 'PENDIENTE', observaciones: '', evidenciaCumplimiento: [], categoria: 'GENERAL', maquinariaIds: [] }); }
-  quitar<T>(lista: T[], i: number): void { lista.splice(i, 1); }
+  agregarNovedad(): void { this.form.novedades.push({ titulo: '', descripcion: '', categoria: 'OTROS', area: '', fotos: [] }); this.guardarYa(); }
+  agregarActividad(): void { this.form.actividades.push({ nombre: '', descripcion: '', fotos: [], categoria: 'GENERAL', maquinariaIds: [] }); this.guardarYa(); }
+  agregarPlan(): void { this.form.planes.push({ problema: '', accionRequerida: '', areaResponsable: '', personaResponsable: '', fechaCompromiso: null, prioridad: 'MEDIA', estado: 'PENDIENTE', observaciones: '', evidenciaCumplimiento: [] }); this.guardarYa(); }
+  quitar<T>(lista: T[], i: number): void { lista.splice(i, 1); this.guardarYa(); }
+
+  /** Guarda en cuanto se crea o quita una sección o cambian sus fotos, sin esperar al siguiente ciclo. */
+  guardarYa(): void { void this.autoguardar(true); }
 
   nombreEstado = (id: string) => ({ BORRADOR: 'Borrador', GUARDADO: 'Guardado' } as Record<string, string>)[id] ?? id;
   nombreCalificacion = (id: string) => CALIFICACIONES.find((c) => c.id === id)?.nombre ?? id;
 
-  /** Lo que se manda al servidor: solo lo vacío se omite; las novedades, actividades y planes sin título no se guardan. */
+  /** Lo que se manda al servidor. */
   private payload(): GuardarInforme {
     const f = this.form;
     return {
@@ -1080,9 +1083,10 @@ export class InformeFormComponent implements OnInit, OnDestroy {
       asunto: f.asunto,
       antecedentes: f.antecedentes,
       ...(this.puedeCalificar ? { observacionesJefeTaller: f.observacionesJefeTaller, ...(f.calificacion ? { calificacion: f.calificacion } : {}) } : {}),
-      novedades: f.novedades.filter(novedadConContenido),
-      actividades: f.actividades.filter(actividadConContenido),
-      planes: f.planes.filter(planConContenido).map((p) => ({ ...p, fechaCompromiso: p.fechaCompromiso || null, responsableId: p.responsableId || undefined, categoria: p.categoria ?? 'GENERAL', maquinariaIds: p.categoria === 'MANTENIMIENTO' ? p.maquinariaIds ?? [] : [] })),
+      // Toda sección creada se guarda, aunque todavía esté vacía: lo que falte se exige al guardar el informe.
+      novedades: f.novedades,
+      actividades: f.actividades,
+      planes: f.planes.map((p) => ({ ...p, fechaCompromiso: p.fechaCompromiso || null, responsableId: p.responsableId || undefined })),
     };
   }
 
@@ -1111,9 +1115,9 @@ export class InformeFormComponent implements OnInit, OnDestroy {
       // Copia fija de lo que se envía: lo que se escriba mientras viaja no debe darse por guardado.
       const datos = JSON.parse(JSON.stringify(this.payload())) as GuardarInforme;
       const enviados = {
-        novedades: this.form.novedades.filter(novedadConContenido),
-        actividades: this.form.actividades.filter(actividadConContenido),
-        planes: this.form.planes.filter(planConContenido),
+        novedades: [...this.form.novedades],
+        actividades: [...this.form.actividades],
+        planes: [...this.form.planes],
       };
       const instantanea = this.estadoFormulario();
       const d = await firstValueFrom(this.detalle ? this.api.actualizar(datos) : this.api.crear(datos));
@@ -1152,7 +1156,8 @@ export class InformeFormComponent implements OnInit, OnDestroy {
       if (!silencioso) this.toast.success('Borrador guardado', `${d.numero} se guardó correctamente.`);
       return true;
     } catch (e) {
-      if (!automatico) this.errorGuardado = mensajeError(e, 'No se pudo guardar el borrador.');
+      if (automatico) this.errorAuto = mensajeError(e, 'sin conexión');
+      else this.errorGuardado = mensajeError(e, 'No se pudo guardar el borrador.');
       return false;
     } finally {
       if (!automatico) this.guardando = false;

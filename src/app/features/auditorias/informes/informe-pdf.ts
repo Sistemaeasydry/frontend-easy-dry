@@ -48,7 +48,7 @@ export async function descargarPdfInforme(i: InformeDetalle, storage: StorageUpl
 
   flow.encabezado('ACTIVIDADES REALIZADAS EN LA AGENCIA DURANTE LA VISITA');
   const actividades = i.actividades
-    .map((a, k) => `${k + 1}. ${a.nombre}${a.descripcion ? '\n    ' + a.descripcion : ''}`)
+    .map((a, k) => `${k + 1}. ${a.nombre}${a.descripcion ? '\n    ' + a.descripcion : ''}${a.maquinas?.length ? '\n    Mantenimiento de: ' + a.maquinas.map((m) => `${m.codigo} · ${m.nombre}`).join('; ') : ''}`)
     .join('\n');
   flow.caja([i.actividadesGeneral, actividades && 'Actividades:\n' + actividades].filter(Boolean).join('\n\n'),{ minAlto: 60 });
 

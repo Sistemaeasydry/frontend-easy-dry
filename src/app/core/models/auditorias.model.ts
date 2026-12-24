@@ -103,6 +103,11 @@ export interface Actividad {
   nombre: string;
   descripcion: string;
   fotos: string[];
+  /** GENERAL o MANTENIMIENTO (este último indica las máquinas). */
+  categoria?: 'GENERAL' | 'MANTENIMIENTO';
+  maquinariaIds?: string[];
+  /** Solo lectura (detalle): máquinas del mantenimiento. */
+  maquinas?: { id: string; codigo: string; nombre: string }[];
 }
 
 export interface PlanAccion {

@@ -102,6 +102,13 @@ import { HistorialInformeComponent } from './historial-informe.component';
           </select>
         </div>
         <div>
+          <label class="field-label" for="inf-tipo">Tipo de informe</label>
+          <select id="inf-tipo" class="field" [(ngModel)]="filtros.tipoInspeccion" (ngModelChange)="aplicar()">
+            <option value="">Todos</option>
+            @for (t of tipos; track t.id) { <option [value]="t.id">{{ t.nombre }}</option> }
+          </select>
+        </div>
+        <div>
           <label class="field-label" for="inf-dest">Destinatario</label>
           <input id="inf-dest" type="search" class="field" placeholder="Nombre…" [(ngModel)]="filtros.destinatario" (ngModelChange)="aplicarTexto()">
         </div>
@@ -196,6 +203,7 @@ export class InformesComponent implements OnInit, OnDestroy {
 
   readonly estados = ESTADOS_INFORME;
   readonly calificaciones = CALIFICACIONES;
+  readonly tipos = TIPOS_INSPECCION;
   readonly puedeCrear = this.auth.puede('informes.crear');
   /** Sin la casilla de crear ni la de administrar, el usuario solo ve resultados. */
   readonly soloLectura = !this.auth.puede('informes.crear') && !this.auth.puede('informes.administrar');
@@ -204,7 +212,7 @@ export class InformesComponent implements OnInit, OnDestroy {
   opciones: OpcionesInformes | null = null;
   historial: InformeDetalle | null = null;
   generando: string | null = null;
-  filtros = { agenciaId: '', inspectorId: '', estado: '', calificacion: '', destinatario: '', asunto: '', desde: '', hasta: '' };
+  filtros = { agenciaId: '', inspectorId: '', estado: '', calificacion: '', tipoInspeccion: '', destinatario: '', asunto: '', desde: '', hasta: '' };
   private esperaTexto?: ReturnType<typeof setTimeout>;
 
   readonly columnas: TableColumn[] = [
@@ -239,7 +247,7 @@ export class InformesComponent implements OnInit, OnDestroy {
     const f = this.filtros;
     // «Aprobado» no es un estado del informe: es un guardado que ya tiene la aprobación.
     const aprobado = f.estado === 'APROBADO';
-    return { agenciaId: f.agenciaId, inspectorId: f.inspectorId, estado: aprobado ? '' : f.estado, aprobado: aprobado || undefined, calificacion: f.calificacion, destinatario: f.destinatario.trim(), asunto: f.asunto.trim(), desde: f.desde, hasta: f.hasta };
+    return { agenciaId: f.agenciaId, inspectorId: f.inspectorId, estado: aprobado ? '' : f.estado, aprobado: aprobado || undefined, calificacion: f.calificacion, tipoInspeccion: f.tipoInspeccion, destinatario: f.destinatario.trim(), asunto: f.asunto.trim(), desde: f.desde, hasta: f.hasta };
   }
 
   aplicar(): void {

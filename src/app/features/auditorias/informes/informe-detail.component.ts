@@ -123,6 +123,7 @@ import { nombreCompleto } from '../../../core/utils/nombre-persona';
                 <article class="rounded-xl border border-slate-200 p-3 space-y-1">
                   <strong>{{ a.nombre }}</strong>
                   @if (a.descripcion) { <p>{{ a.descripcion }}</p> }
+                  @if (a.categoria === 'MANTENIMIENTO') { <p class="text-xs font-semibold text-slate-700">Mantenimiento de: @for (m of a.maquinas ?? []; track m.id) { <span class="inline-block mr-2">{{ m.codigo }} · {{ m.nombre }}</span> }</p> }
                   <div class="flex flex-wrap gap-2">@for (f of a.fotos; track f) { <img [appThumb]="f" [appVerMedia]="f" class="w-16 h-16 object-cover rounded-lg border border-slate-200" alt="Evidencia de la actividad"> }</div>
                 </article>
               }
