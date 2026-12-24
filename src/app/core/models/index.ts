@@ -562,6 +562,8 @@ export interface RelevoServicio {
 }
 
 export interface ServicioExtra {
+  /** Observaciones que dejó quien asignó el servicio. */
+  instrucciones?: string;
   relevos?: RelevoServicio[];
   /** Quién lo empezó, solo si hubo relevo. */
   iniciadoPorNombre?: string | null;

@@ -563,6 +563,9 @@ import { RelevoResumenComponent } from './relevo-resumen.component';
 
           <ng-template appCell="servicio" let-extra>
                                 <span class="font-bold text-slate-900 text-xs block">{{ extra.servicioNombre }}</span>
+                                @if (extra.instrucciones) {
+                                  <span class="block text-xs text-sky-800 mt-0.5 max-w-xs whitespace-pre-line"><strong>Instrucciones:</strong> {{ extra.instrucciones }}</span>
+                                }
                                 @if (extra.insumosReceta && extra.insumosReceta.length > 0) {
                                   <span class="text-xs text-amber-700 bg-amber-50 px-1.5 py-0.5 rounded border border-amber-200 mt-0.5 inline-block font-medium">
                                     {{ extra.insumosReceta.length }} insumo(s) químico(s)
@@ -829,6 +832,9 @@ import { RelevoResumenComponent } from './relevo-resumen.component';
                     <span class="ml-1 px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-800 border border-indigo-200 text-[11px] font-bold">Relevo · {{ extra.porcentajeAvance }}%</span>
                   }
                 </div>
+                @if (extra.instrucciones) {
+                  <p class="text-xs text-sky-800 mb-1 whitespace-pre-line"><strong>Instrucciones:</strong> {{ extra.instrucciones }}</p>
+                }
                 <div class="text-xs text-slate-600 flex items-center gap-1 mb-2">
                   <i-lucide aria-hidden="true" name="building-2" class="w-3.5 h-3.5 text-slate-400 shrink-0"></i-lucide>
                   <span>{{ extra.agenciaNombre || extra.agencia?.nombre || 'Sede Zonal' }}</span>
@@ -1880,6 +1886,13 @@ import { RelevoResumenComponent } from './relevo-resumen.component';
               </p>
             </div>
 
+            @if (servicioEspecialSeleccionado.instrucciones) {
+              <div class="p-3 bg-sky-50 rounded-xl border border-sky-200 text-xs">
+                <span class="block text-[11px] text-sky-800 font-bold uppercase mb-0.5">Observaciones / Instrucciones</span>
+                <p class="font-semibold text-slate-800 whitespace-pre-line">{{ servicioEspecialSeleccionado.instrucciones }}</p>
+              </div>
+            }
+
             <!-- Grabador de Vídeo Inicial con Cámara del Dispositivo -->
             <app-video-recorder
               #videoInicialRecorder
@@ -2166,6 +2179,13 @@ import { RelevoResumenComponent } from './relevo-resumen.component';
                 </span>
               </div>
             </div>
+
+            @if (servicioEspecialSeleccionado.instrucciones) {
+              <div class="p-3 bg-sky-50 rounded-xl border border-sky-200">
+                <span class="block text-[11px] text-sky-800 font-bold uppercase mb-0.5">Observaciones / Instrucciones</span>
+                <p class="font-semibold text-slate-800 whitespace-pre-line">{{ servicioEspecialSeleccionado.instrucciones }}</p>
+              </div>
+            }
 
             @if (servicioEspecialSeleccionado.recibidoPor) {
               <div class="p-3 bg-emerald-50/60 rounded-xl border border-emerald-200">
@@ -5345,7 +5365,7 @@ export class ServiciosComponent implements OnInit, OnDestroy {
     this.editarObjetivo = { tipo: 'especial', id: extra.id, titulo: `OT ${extra.codigoSE || extra.placa || ''}` };
     this.formEditar = {
       placa: extra.placa || '', marca: extra.marca || '', modelo: extra.modelo || '', color: extra.color || '',
-      cliente: extra.cliente || extra.clienteNombre || '', prioridad: extra.prioridad || 'Media', observaciones: (extra as any).observaciones || '', servicioId: null,
+      cliente: extra.cliente || extra.clienteNombre || '', prioridad: extra.prioridad || 'Media', observaciones: extra.notas || '', servicioId: null,
     };
     // Como en las generales, el servicio se puede cambiar mientras la OT no esté completada ni cancelada (puedeEditarExtra ya lo exige).
     const nombre = (extra.servicioNombre || '').trim().toLowerCase();
@@ -5602,7 +5622,7 @@ export class ServiciosComponent implements OnInit, OnDestroy {
     const datos = extra as any;
     this.evidenciasReferencia = extra.codigoSE || '';
     this.evidenciasFase = fase;
-    this.evidenciasObservacion = fase === 'fin' ? String(datos.observaciones || datos.notasOperador || extra.notas || '').trim() : '';
+    this.evidenciasObservacion = fase === 'fin' ? String(datos.notasOperador || datos.observaciones || '').trim() : '';
     this.evidenciasModal = lista;
     this.modalVideoOpen = true;
   }
@@ -6124,7 +6144,7 @@ export class ServiciosComponent implements OnInit, OnDestroy {
     this.servicioEspecialSeleccionado = extra;
     this.videoFinalInput = extra.videoFinalUrl || '';
     this.calificacionCalidadInput = 5;
-    this.notasFinalizacionInput = extra.notas || '';
+    this.notasFinalizacionInput = '';
     this.recibidoPorInput = extra.recibidoPor || '';
     this.modalFinalizarServicioEspecialOpen = true;
   }

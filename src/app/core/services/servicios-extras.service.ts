@@ -107,6 +107,7 @@ export class ServiciosExtrasService {
       fechaProgramada: item.fechaProgramada || (item.createdAt ? String(item.createdAt).split('T')[0] : new Date().toISOString().substring(0, 10)),
       fechaCompletado: item.fechaFin ? String(item.fechaFin).split('T')[0] : (item.finalizadoEn ? String(item.finalizadoEn).split('T')[0] : item.fechaCompletado),
       notas: item.observaciones || item.notas || '',
+      instrucciones: item.instrucciones || '',
       creadoPor: item.creadoPor || item.operadorNombre || '',
       fechaCreacion: item.createdAt ? String(item.createdAt).split('T')[0] : new Date().toISOString().substring(0, 10),
 
