@@ -4,7 +4,7 @@ import { LucideAngularModule } from 'lucide-angular';
 import { EvidenciaMaquinaria } from '../../../core/models';
 import { StorageUploadService } from '../../../core/services/storage-upload.service';
 import { MediaError, MediaEstado, esReintentable, mensajeEstado } from '../../../core/services/media-privada';
-import { fechaHoraLocal } from '../../../core/utils/evidencia-maquinaria';
+import { agruparPorOrigen, fechaHoraLocal } from '../../../core/utils/evidencia-maquinaria';
 import { VisorArchivoComponent } from '../visor-archivo/visor-archivo.component';
 import { VisorMediaService } from '../../services/visor-media.service';
 
@@ -92,6 +92,9 @@ export class EvidenciaGaleriaComponent implements OnChanges {
   @Input() evidencias: EvidenciaMaquinaria[] = [];
   /** Separa por etapa (Reporte / Reparación) cuando hay evidencias de ambas. */
   @Input() agruparPorEtapa = false;
+  /** Mantenimientos: separa las fotos por informe de origen, programación y realización, con su fecha. */
+  @Input() porOrigen = false;
+  @Input() fechaEjecucion?: string | null;
   @Input() vacio = 'Sin evidencias adjuntas.';
 
   urls: Record<string, string> = {};
@@ -100,7 +103,9 @@ export class EvidenciaGaleriaComponent implements OnChanges {
   grupos: { titulo: string; items: EvidenciaMaquinaria[] }[] = [];
 
   ngOnChanges(): void {
-    this.grupos = this.agruparPorEtapa
+    this.grupos = this.porOrigen
+      ? agruparPorOrigen(this.evidencias, this.fechaEjecucion)
+      : this.agruparPorEtapa
       ? [
           { titulo: 'Reporte de la falla', items: this.evidencias.filter(e => e.etapa !== 'REPARACION') },
           { titulo: 'Reparación', items: this.evidencias.filter(e => e.etapa === 'REPARACION') },

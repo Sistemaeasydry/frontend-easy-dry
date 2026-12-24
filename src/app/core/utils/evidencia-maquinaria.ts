@@ -27,6 +27,9 @@ export function mapEvidenciasMaquinaria(raw: any): EvidenciaMaquinaria[] {
       subidoPorId: e.subidoPorId || e.subidoPor?.id || undefined,
       subidoPorNombre: e.subidoPor ? nombrePersona(e.subidoPor) : undefined,
       creadaEn: e.creadaEn || e.createdAt || undefined,
+      informe: e.etapa === 'INFORME' && e.metadata?.informeId
+        ? { id: String(e.metadata.informeId), numero: String(e.metadata.informeNumero || ''), fecha: String(e.metadata.informeFecha || '') }
+        : undefined,
       kind: clasificarEvidencia(e),
     }));
 }
@@ -94,4 +97,35 @@ export function validarFotos(archivos: File[], maxMB = 15): string | null {
     }
   }
   return null;
+}
+
+/**
+ * Evidencias de un mantenimiento separadas por su origen y fecha: las de cada informe de inspección, las subidas al programarlo
+ * y las del momento en que se realizó.
+ */
+export function agruparPorOrigen(evidencias: EvidenciaMaquinaria[], fechaEjecucion?: string | null): { titulo: string; items: EvidenciaMaquinaria[] }[] {
+  const grupos = new Map<string, { orden: string; titulo: string; items: EvidenciaMaquinaria[] }>();
+  for (const e of evidencias) {
+    let clave: string;
+    let orden: string;
+    let titulo: string;
+    if (e.informe) {
+      clave = `informe-${e.informe.id}`;
+      orden = e.informe.fecha;
+      titulo = `Del informe ${e.informe.numero} · ${e.informe.fecha.split('-').reverse().join('/')}`;
+    } else if (e.etapa === 'PROGRAMACION') {
+      clave = 'programacion';
+      orden = fechaISOLocal(e.creadaEn);
+      titulo = `Al programar el mantenimiento · ${fechaLocal(e.creadaEn)}`;
+    } else {
+      const fecha = fechaEjecucion || e.creadaEn;
+      clave = 'mantenimiento';
+      orden = fechaISOLocal(fecha);
+      titulo = `${fechaEjecucion ? 'Al realizar el mantenimiento' : 'Subidas en el mantenimiento'} · ${fechaLocal(fecha)}`;
+    }
+    const grupo = grupos.get(clave) ?? { orden, titulo, items: [] };
+    grupo.items.push(e);
+    grupos.set(clave, grupo);
+  }
+  return [...grupos.values()].sort((a, b) => a.orden.localeCompare(b.orden)).map(({ titulo, items }) => ({ titulo, items }));
 }

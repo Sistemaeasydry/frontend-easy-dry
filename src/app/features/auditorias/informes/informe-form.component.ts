@@ -238,16 +238,16 @@ const aLocal = (iso: string) => {
                       </select>
                     </div>
                     @if (a.categoria === 'MANTENIMIENTO') {
-                    <fieldset class="sm:col-span-2 rounded-lg border border-slate-200 bg-white p-3" [disabled]="!contenidoEditable">
-                      <legend class="field-label px-1">Máquinas del mantenimiento * ({{ a.maquinariaIds?.length ?? 0 }})</legend>
-                      @if (!form.agenciaId) { <p class="text-xs text-slate-500">Elige primero la agencia.</p> }
-                      @else if (!maquinasAgencia.length) { <p class="text-xs text-slate-500">La agencia no tiene máquinas registradas.</p> }
-                      <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 max-h-48 overflow-y-auto">
-                        @for (m of maquinasAgencia; track m.id) {
-                          <label class="flex items-center gap-2 text-sm"><input type="checkbox" [checked]="a.maquinariaIds?.includes('' + m.id)" (change)="alternarMaquina(a, '' + m.id)"> <span>{{ m.codigo }} · {{ m.nombre }}</span></label>
-                        }
-                      </div>
-                    </fieldset>
+                    <div class="sm:col-span-2">
+                      <label class="field-label" [attr.for]="'act-maq-' + $index">Máquina del mantenimiento *</label>
+                      <select [id]="'act-maq-' + $index" class="field" [ngModel]="a.maquinariaIds?.length === 1 ? a.maquinariaIds![0] : ''" (ngModelChange)="elegirMaquina(a, $event)" [disabled]="!contenidoEditable">
+                        <option value="">Elige una máquina</option>
+                        @for (m of maquinasAgencia; track m.id) { <option [value]="'' + m.id">{{ m.codigo }} · {{ m.nombre }}</option> }
+                      </select>
+                      @if (!form.agenciaId) { <p class="text-xs text-slate-500 mt-1">Elige primero la agencia.</p> }
+                      @else if (!maquinasAgencia.length) { <p class="text-xs text-slate-500 mt-1">La agencia no tiene máquinas registradas.</p> }
+                      @else { <p class="text-xs text-slate-500 mt-1">Al guardar el informe, las fotos de esta actividad quedan también en el próximo mantenimiento de la máquina.</p> }
+                    </div>
                     }
                   </div>
                   <div><label class="field-label">Evidencias (opcional)</label>
@@ -664,7 +664,7 @@ export class InformeFormComponent implements OnInit, OnDestroy {
     this.form.novedades.forEach((n, i) => { if (!n.titulo.trim()) f.push(`el título de la novedad ${i + 1}`); });
     this.form.actividades.forEach((a, i) => {
       if (!a.nombre.trim()) f.push(`el nombre de la actividad ${i + 1}`);
-      if (a.categoria === 'MANTENIMIENTO' && !a.maquinariaIds?.length) f.push(`las máquinas del mantenimiento de la actividad ${i + 1}`);
+      if (a.categoria === 'MANTENIMIENTO' && a.maquinariaIds?.length !== 1) f.push(`la máquina del mantenimiento de la actividad ${i + 1}`);
     });
     if (!this.form.calificacion) f.push('la calificación del servicio');
     if (this.requiereSello && !this.selloValidado) f.push('el sello del taller con su contraseña');
@@ -1053,9 +1053,9 @@ export class InformeFormComponent implements OnInit, OnDestroy {
     else this.cargarMaquinas();
   }
 
-  alternarMaquina(p: Actividad, id: string): void {
-    const actuales = p.maquinariaIds ?? [];
-    p.maquinariaIds = actuales.includes(id) ? actuales.filter((x) => x !== id) : [...actuales, id];
+  elegirMaquina(p: Actividad, id: string): void {
+    p.maquinariaIds = id ? [id] : [];
+    this.guardarYa();
   }
 
   agregarNovedad(): void { this.form.novedades.push({ titulo: '', descripcion: '', categoria: 'OTROS', area: '', fotos: [] }); this.guardarYa(); }

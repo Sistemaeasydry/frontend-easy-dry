@@ -389,7 +389,7 @@ interface EventoVista {
                       <p class="text-slate-700 break-words"><strong>Observaciones:</strong> {{ m.descripcion || '—' }}</p>
                       @if (m.frecuenciaDias) { <p class="text-slate-700"><strong>Frecuencia:</strong> cada {{ m.frecuenciaDias }} días</p> }
                       @if (m.repuestosUtilizados?.length) { <p class="text-slate-700"><strong>Repuestos:</strong> {{ m.repuestosUtilizados!.join(', ') }}</p> }
-                      <app-evidencia-galeria [evidencias]="m.evidencias || []"></app-evidencia-galeria>
+                      <app-evidencia-galeria [evidencias]="m.evidencias || []" [porOrigen]="true" [fechaEjecucion]="m.fechaEjecucion"></app-evidencia-galeria>
                     </div>
                   }
                 </div>

@@ -117,6 +117,8 @@ export interface EvidenciaMaquinaria {
   subidoPorId?: string;
   subidoPorNombre?: string;
   creadaEn?: string;
+  /** Informe de inspección del que salió la foto (etapa INFORME). */
+  informe?: { id: string; numero: string; fecha: string };
   /** Clasificación práctica para pintar la evidencia. */
   kind: 'FOTO' | 'VIDEO' | 'DOCUMENTO';
 }

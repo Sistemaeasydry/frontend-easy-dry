@@ -324,7 +324,7 @@ import { badgeClase, BADGE_NO_ATENDIDO } from '../../core/utils/badges';
 
             <div>
               <h4 class="font-bold text-slate-900 text-xs uppercase mb-2">Evidencias</h4>
-              <app-evidencia-galeria [evidencias]="m.evidencias || []" vacio="Este mantenimiento no tiene evidencias adjuntas."></app-evidencia-galeria>
+              <app-evidencia-galeria [evidencias]="m.evidencias || []" [porOrigen]="true" [fechaEjecucion]="m.fechaEjecucion" vacio="Este mantenimiento no tiene evidencias adjuntas."></app-evidencia-galeria>
             </div>
           </div>
         }
